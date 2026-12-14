@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:fiber_database_devtools/src/model/logged_statement.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The tab of the last statements of the typed tables, with the switch
 /// that turns their log on.

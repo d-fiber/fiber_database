@@ -35,7 +35,7 @@ import 'package:fiber_database_devtools/src/model/rows_page.dart';
 import 'package:fiber_database_devtools/src/page/statements/statements_tab.dart';
 import 'package:fiber_database_devtools/src/page/tables/tables_tab.dart';
 import 'package:fiber_database_devtools/src/service/inspector_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The page of the extension: the modules and their tables on the left,
 /// the rows of the table picked on the right, and the last statements in
