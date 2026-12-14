@@ -1,0 +1,7 @@
+builders:
+  tables:
+    import: "package:fiber_database/builder.dart"
+    builder_factories: ["tablesBuilder"]
+    build_extensions: {"$lib$": ["gen/database/tables.g.dart"]}
+    auto_apply: dependents
+    build_to: source

@@ -1,0 +1,12 @@
+include: ../analysis_options.yaml
+
+analyzer:
+  exclude:
+    - build/**
+
+linter:
+  rules:
+    prefer_relative_imports: false
+    always_use_package_imports: true
+    public_member_api_docs: false
+    avoid_catching_errors: false

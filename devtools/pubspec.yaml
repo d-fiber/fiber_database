@@ -1,0 +1,25 @@
+name: fiber_database_devtools
+description: >-
+  The Flutter web app of the database DevTools extension: the modules,
+  their tables and rows, and the last statements with their timings. Built
+  into extension/devtools/build of fiber_database.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.41.0"
+
+dependencies:
+  devtools_app_shared: ^0.5.1
+  devtools_extensions: ^0.5.1
+  flutter:
+    sdk: flutter
+  vm_service: ^15.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

@@ -1,0 +1,176 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:convert';
+import 'dart:developer' as developer;
+
+import 'package:fiber_database/src/database/module/module_versions.dart';
+import 'package:fiber_database/src/devtools/query_log.dart';
+import 'package:fiber_database/src/schema/sql/sql_identifier.dart';
+import 'package:flutter/foundation.dart';
+import 'package:sqlite3/common.dart';
+
+/// The app database, or `null` while it is closed.
+typedef DatabaseOf = CommonDatabase? Function();
+
+/// The data the DevTools extension of `database` shows, available in debug
+/// mode only:
+///
+/// - `ext.database.modules`: the modules, their versions, their
+///   tables and the number of rows of each one;
+/// - `ext.database.rows`: a page of the rows of a table, with the
+///   parameters `table`, `offset` and `limit`;
+/// - `ext.database.queries`: the last statements of the typed tables
+///   with their timings, turned on with `enable=true` and emptied with
+///   `clear=true`.
+@internal
+// ignore: avoid_classes_with_only_static_members
+abstract final class DatabaseInspector {
+  static bool _isRegistered = false;
+
+  /// The prefix of the names of the service extensions.
+  static const String prefix = 'ext.database';
+
+  /// The most rows a page gives.
+  static const int maxPage = 500;
+
+  /// Makes the database of [databaseOf] visible to DevTools, in debug mode.
+  static void register(DatabaseOf databaseOf) {
+    if (!kDebugMode || _isRegistered) return;
+    _isRegistered = true;
+    developer.registerExtension('$prefix.modules', (method, parameters) async => _answer(() => modules(databaseOf())));
+    developer.registerExtension(
+      '$prefix.rows',
+      (method, parameters) async => _answer(
+        () => rows(
+          database: databaseOf(),
+          table: parameters['table'] ?? '',
+          offset: int.tryParse(parameters['offset'] ?? '') ?? 0,
+          limit: int.tryParse(parameters['limit'] ?? '') ?? 50,
+        ),
+      ),
+    );
+    developer.registerExtension(
+      '$prefix.queries',
+      (method, parameters) async => _answer(() {
+        if (parameters['enable'] case final enable?) {
+          QueryLog.isEnabled = enable == 'true';
+        }
+        if (parameters['clear'] == 'true') {
+          QueryLog.clear();
+        }
+        return queries();
+      }),
+    );
+  }
+
+  static developer.ServiceExtensionResponse _answer(Map<String, Object?> Function() read) {
+    try {
+      return developer.ServiceExtensionResponse.result(jsonEncode(read()));
+    } on Object catch (error) {
+      return developer.ServiceExtensionResponse.error(developer.ServiceExtensionResponse.extensionError, '$error');
+    }
+  }
+
+  /// The modules of [database], each with its version and its tables.
+  static Map<String, Object?> modules(CommonDatabase? database) {
+    if (database == null) return {'open': false, 'modules': const <Object>[]};
+    final tables = [
+      for (final row in database.select(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT "
+        "LIKE 'sqlite_%' ORDER BY name",
+      ))
+        row['name'] as String,
+    ];
+    return {
+      'open': true,
+      'modules': [
+        for (final row in database.select('SELECT name, version FROM ${ModuleVersions.table} ORDER BY name'))
+          {
+            'name': row['name'],
+            'version': row['version'],
+            'tables': [
+              for (final table in tables)
+                if (table.startsWith('${row['name']}_'))
+                  {'name': table, 'rows': _count(database: database, table: table)},
+            ],
+          },
+      ],
+    };
+  }
+
+  static int _count({required CommonDatabase database, required String table}) =>
+      database.select('SELECT count(*) AS n FROM ${SqlIdentifier.quote(table)}').single['n']! as int;
+
+  /// Up to [limit] rows of [table] from [offset], as JSON; bytes show as
+  /// their length and first bytes.
+  static Map<String, Object?> rows({
+    required CommonDatabase? database,
+    required String table,
+    required int offset,
+    required int limit,
+  }) {
+    if (database == null) return {'open': false};
+    final exists = database.select(
+      "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND "
+      'name = ?',
+      [table],
+    );
+    if (exists.isEmpty || !SqlIdentifier.isValid(table)) {
+      throw ArgumentError.value(table, 'table', 'is no table');
+    }
+    final result = database.select('SELECT * FROM ${SqlIdentifier.quote(table)} LIMIT ? OFFSET ?', [
+      limit.clamp(1, maxPage),
+      if (offset < 0) 0 else offset,
+    ]);
+    return {
+      'open': true,
+      'table': table,
+      'total': _count(database: database, table: table),
+      'offset': offset,
+      'columns': result.columnNames,
+      'rows': [
+        for (final row in result.rows) [for (final value in row) _json(value)],
+      ],
+    };
+  }
+
+  static Object? _json(Object? value) => switch (value) {
+    final Uint8List bytes =>
+      '<${bytes.length} bytes: ${[for (final byte in bytes.take(16)) byte.toRadixString(16).padLeft(2, '0')].join()}>',
+    final double number when !number.isFinite => '$number',
+    _ => value,
+  };
+
+  /// The statements the typed tables ran last, the newest first.
+  static Map<String, Object?> queries() => {
+    'enabled': QueryLog.isEnabled,
+    'queries': [for (final entry in QueryLog.entries.reversed) entry.toJson()],
+  };
+}

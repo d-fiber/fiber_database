@@ -1,0 +1,221 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Format and analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - working-directory: example
+        run: flutter pub get
+      - working-directory: devtools
+        run: flutter pub get
+      - run: dart format --set-exit-if-changed .
+      - run: dart analyze --fatal-infos .
+
+  test:
+    name: Test (Flutter ${{ matrix.channel }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: ${{ matrix.channel }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - working-directory: example
+        run: |
+          flutter pub get
+          flutter test
+
+  downgrade:
+    name: Analyze with the lowest dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub downgrade
+      - run: dart analyze --fatal-infos lib
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MINIMUM_COVERAGE: "95"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --coverage
+      - run: bash .github/scripts/check_coverage.sh coverage/lcov.info "$MINIMUM_COVERAGE"
+
+  devtools:
+    name: DevTools extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: devtools
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - run: dart run devtools_extensions validate --package=..
+
+  score:
+    name: pub.dev score
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MAXIMUM_MISSING_POINTS: "10"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: dart pub global activate pana
+      - run: dart pub global run pana --no-warning --exit-code-threshold "$MAXIMUM_MISSING_POINTS" .
+
+  docs:
+    name: API documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart doc --validate-links --output "$RUNNER_TEMP/doc"
+
+  publish-dry-run:
+    name: Publish dry run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter pub publish --dry-run
+
+  release-check:
+    name: Version and changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - id: check
+        run: bash .github/scripts/check_release.sh "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
+
+  pull-request-title:
+    name: Pull request title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/check_title.sh "$TITLE"
+
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [analyze, test, downgrade, coverage, devtools, score, docs, publish-dry-run, release-check, pull-request-title]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "A required job ended with: $result" >&2
+              exit 1
+            fi
+          done
+          echo "Every required job passed."
+
+  release:
+    name: Tag and publish
+    needs: [ci-passed, release-check]
+    if: github.event_name == 'push' && needs.release-check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Skip a version already on pub.dev
+        id: published
+        env:
+          VERSION: ${{ needs.release-check.outputs.version }}
+        run: |
+          if curl -fsS "https://pub.dev/api/packages/fiber_database/versions/$VERSION" > /dev/null 2>&1; then
+            echo "Version $VERSION is already on pub.dev."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Tag the version
+        if: steps.published.outputs.exists == 'false'
+        env:
+          VERSION: ${{ needs.release-check.outputs.version }}
+        run: |
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+      - name: Start the publication
+        if: steps.published.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release-check.outputs.version }}
+        run: gh workflow run publish.yml --ref "v$VERSION"

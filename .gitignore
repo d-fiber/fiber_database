@@ -1,0 +1,7 @@
+.dart_tool/
+build/
+!extension/devtools/build/
+pubspec.lock
+.DS_Store
+coverage/
+.flutter-plugins-dependencies

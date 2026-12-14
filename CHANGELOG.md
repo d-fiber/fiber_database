@@ -1,0 +1,29 @@
+## 1.0.0
+
+* Adds `Database`, one SQLite database for the whole app, kept in `app.sqlite` in the support folder of the app and shared by every package that stores data.
+* Encrypts the file with SQLite3MultipleCiphers (ChaCha20-Poly1305), with a random key kept in the Keychain, the Android Keystore, DPAPI or libsecret, which never leaves the device. Throws a `DatabaseNotEncryptedError` when the app is built without the `sqlite3mc` hooks block.
+* Adds `DatabaseModule`, `ModuleName` and `DatabaseMigration`, the tables a package owns, prefixed with its name, and their migrations in SQL or in Dart.
+* Adds `Database.open`, which opens the file with the first lease, runs the missing migrations of a module in one transaction and returns a `DatabaseLease`; the file closes with the last `release()`.
+* Adds `Database.isInitialized`, an `Observable<bool>`, and `Database.leaseCount` and `Database.versionOf` for tests.
+* Moves an unreadable file aside as `app.sqlite.unreadable-<time>`, keeps the two most recent, starts an empty file and reports it through `Database.recovery` (`DatabaseRecovery`, `DatabaseRecoveryReason`). Reads a failing key store again three times, then throws a `DatabaseKeyUnavailableError` and leaves the file as it is.
+* Leaves the file out of the device backups, unless `Database.initialize` or `Database.open` takes `isExcludedFromBackup: false`.
+* Adds `Database.compact` to give back the space of deleted rows, and `Database.rotateKey` to encrypt the file with a new `DatabaseKey`.
+* Adds `DatabaseKeyStore.secure`, `KeyName` and, in `package:fiber_database/testing.dart`, `MemoryKeyStore` and `inMemoryDatabase`.
+* Stores the database in the IndexedDB of the site on the web, without encryption.
+* Adds `DatabaseSetupError` and its cases, each with a `name` and a `message` that says what to change.
+* Adds the `tables` builder, which writes `lib/gen/database/tables.g.dart` for the `@Table` models of a package, and records each published version in `lib/gen/database/schema.g.dart`, the history the migrations replay.
+* Generates `<Package>Tables`, with `open`, `inMemory`, `close`, `transaction`, `exportJson` and `importJson`, a `TableClient` per model, drafts, typed columns, typed updates, `copyWith` and a `<Model>Equality` mixin.
+* Adds the builder options `module`, to name the module, `modules`, to split a package into several modules each written to `lib/gen/database/<module>.tables.g.dart` and `<module>.schema.g.dart`, and `allow_drop_tables`, to drop the tables of removed models.
+* Appends a version on its own for an added table, column, index, list or soft delete, and for an added `@CreatedAt`, `@UpdatedAt` or `@Version`; stops the build and names the `@MigrationStep` to write for a change that could lose or misread rows.
+* Stops the build when a history is found at a former location, such as `lib/database.schema.g.dart`, while `lib/gen/database/` holds none, and names the `git mv` to run.
+* Adds the annotations `@Table`, `@PrimaryKey`, `@ColumnName`, `@Unique`, `@Indexed`, `Index`, `@References`, `@Default`, `@CreatedAt`, `@UpdatedAt`, `@Version`, `@Convert`, `@EnumAs`, `@TextLength`, `@Range`, `@Matches`, `@Searchable`, `@RenamedFrom`, `@DatabaseView`, `@SqlQuery`, `@MigrationStep` and `@Seed`.
+* Adds related rows, `Ref` for a row loaded on demand, lists of models, embedded objects, link models and reverse relations with `including`.
+* Adds `ColumnConverter` and `UriConverter`.
+* Adds queries with `where`, `any`, `not`, `order`, `limit`, `offset`, `without`, `get`, `first`, `one`, `count` and `exists`, and `find` by key.
+* Adds `join` and `leftJoin` of two or three tables (`Joined2`, `Joined3`, `Counted`), full-text `search`, `sum`, `avg`, `min`, `max`, `groupBy`, `select`, `select2`, `select3` and `page` with `TablePageRequest`.
+* Adds `stream()` on every query, view and `@SqlQuery` method that answers a `Stream`, which gives the rows again after each write of a table it reads, once per run of the event loop, and only when they changed unless `isDistinct: false`.
+* Adds `insert`, `insertAll`, `update`, `updateByKey`, `upsert`, `upsertAll`, `upsertBy`, `mergeBy`, `delete`, `deleteEach`, and the updates and deletes of a filtered query, answering a `WriteResult`: `Written`, or `Rejected` with a `WriteConflict`, the `fields` and the `Violation` of a rule.
+* Adds soft delete with `trashed`, `restore` and `purge`, following the cascades, and rows that expire with `@Table(expiresAfter:)`.
+* Adds `transaction`, synchronous, with savepoints when nested.
+* Registers a DevTools extension in debug builds, with the modules, their tables, their rows and the last statements with their timings.
+* Names every boolean with `is` in the affirmative: `@Table(isSoftDelete:, isWithoutRowId:)`, `@EnumAs(isByIndex:)`, `Database.initialize(isExcludedFromBackup:)`, `MemoryKeyStore(isRefusing:)`, `isDescending:` of `order`, `isDistinct:` of `stream`, `TablePage.isMoreAvailable`, and in the schemas and shapes the code generates: `ColumnSchema(isRequired:, isPrimary:, isAutoIncrement:, isUnique:, isIndexed:)`, `TableSchema(isWithoutRowId:, isUniqueAmongLive:)`, `IndexGroup(isUnique:)`, `IndexSchema.isUnique`, `RelationShape(isNullable:)` and `NodeShape(isSoftDelete:, isWithoutRowId:)`.

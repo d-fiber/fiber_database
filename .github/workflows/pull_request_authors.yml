@@ -1,0 +1,20 @@
+name: Pull request authors
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  close-outside:
+    name: Close pull requests from outside the team
+    if: ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh pr close "$NUMBER" --repo "$REPOSITORY" --comment "This package is maintained by the Fiber team only, so pull requests from outside the team are closed."
