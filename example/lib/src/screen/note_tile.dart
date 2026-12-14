@@ -29,7 +29,7 @@
 
 import 'package:database_example/src/note.dart';
 import 'package:database_example/src/priority.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class NoteTile extends StatelessWidget {
   final Note note;

@@ -29,8 +29,8 @@
 
 import 'package:database_example/src/screen/notes_screen.dart';
 import 'package:fiber_database/fiber_database.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/encrypted_notes.dart';
 

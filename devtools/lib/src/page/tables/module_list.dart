@@ -29,7 +29,7 @@
 
 import 'package:fiber_database_devtools/src/model/module_info.dart';
 import 'package:fiber_database_devtools/src/page/table_page_opener.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The modules of the database, each with its version and its tables, the
 /// table [selectedTable] highlighted.

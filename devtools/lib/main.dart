@@ -30,7 +30,7 @@
 import 'package:devtools_extensions/devtools_extensions.dart';
 import 'package:fiber_database_devtools/src/page/inspector_page.dart';
 import 'package:fiber_database_devtools/src/service/inspector_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const DatabaseDevToolsExtension());
