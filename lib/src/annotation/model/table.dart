@@ -69,7 +69,7 @@ import 'package:meta/meta_meta.dart';
 /// snake_case and in the plural is used.
 ///
 /// Flutter also has a `Table` widget: a file that imports both hides one,
-/// such as `import 'package:flutter/material.dart' hide Table;`.
+/// such as `import 'package:material_ui/material_ui.dart' hide Table;`.
 @Target({TargetKind.classType})
 final class Table {
   /// The name of the table's getter: lowercase letters, digits and

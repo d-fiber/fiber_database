@@ -30,7 +30,7 @@
 import 'package:fiber_database_devtools/src/model/rows_page.dart';
 import 'package:fiber_database_devtools/src/page/table_page_opener.dart';
 import 'package:fiber_database_devtools/src/service/inspector_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A page of the rows of one table, with the buttons to the page before
 /// and the page after.

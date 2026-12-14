@@ -33,8 +33,8 @@ import 'package:fiber_database_devtools/src/model/rows_page.dart';
 import 'package:fiber_database_devtools/src/model/table_info.dart';
 import 'package:fiber_database_devtools/src/page/statements/statements_tab.dart';
 import 'package:fiber_database_devtools/src/page/tables/tables_tab.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('the tables tab opens the first page of a table tapped and '

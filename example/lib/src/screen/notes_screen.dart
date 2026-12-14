@@ -33,7 +33,7 @@ import 'package:database_example/src/priority.dart';
 import 'package:database_example/src/screen/note_composer.dart';
 import 'package:database_example/src/screen/note_filters.dart';
 import 'package:database_example/src/screen/note_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class NotesScreen extends StatefulWidget {
   final DatabaseExampleTables tables;

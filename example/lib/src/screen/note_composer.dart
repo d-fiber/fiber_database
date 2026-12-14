@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:database_example/src/priority.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class NoteComposer extends StatelessWidget {
   final TextEditingController controller;
