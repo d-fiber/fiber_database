@@ -7,9 +7,18 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    groups:
+      pub:
+        patterns:
+          - '*'
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     commit-message:
       prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns:
+          - '*'
