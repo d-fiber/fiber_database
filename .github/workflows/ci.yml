@@ -187,7 +187,9 @@ jobs:
   release:
     name: Tag and publish
     needs: [ci-passed, release-check]
-    if: github.event_name == 'push' && needs.release-check.outputs.changed == 'true'
+    if: >-
+      always() && github.event_name == 'push' && needs.ci-passed.result == 'success'
+      && needs.release-check.result == 'success' && needs.release-check.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
