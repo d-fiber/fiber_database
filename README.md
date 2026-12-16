@@ -1,9 +1,21 @@
-# fiber_database
+<h1 align="center">fiber_database</h1>
 
-[![pub package](https://img.shields.io/pub/v/fiber_database.svg)](https://pub.dev/packages/fiber_database)
-[![CI](https://github.com/d-fiber/fiber_database/actions/workflows/ci.yml/badge.svg)](https://github.com/d-fiber/fiber_database/actions/workflows/ci.yml)
+<p align="center">
+  <strong>One encrypted SQLite database for the whole Flutter app, shared by every package that stores data.</strong>
+</p>
 
-One encrypted SQLite database for the whole Flutter app, shared by every package that stores data.
+<p align="center">
+  <a href="https://pub.dev/packages/fiber_database"><img src="https://img.shields.io/pub/v/fiber_database.svg" alt="pub version"></a>
+  <a href="https://github.com/d-fiber/fiber_database/actions/workflows/ci.yml"><img src="https://github.com/d-fiber/fiber_database/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://pub.dev/packages/fiber_database/score"><img src="https://img.shields.io/pub/points/fiber_database" alt="pub points"></a>
+  <a href="https://github.com/d-fiber/fiber_database/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-proprietary-lightgrey.svg" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://pub.dev/documentation/fiber_database/latest/">API reference</a> |
+  <a href="https://github.com/d-fiber/fiber_database/blob/main/example/lib/main.dart">Example</a> |
+  <a href="https://github.com/d-fiber/fiber_database/blob/main/CHANGELOG.md">Changelog</a>
+</p>
 
 You describe your tables as plain Dart classes marked `@Table`, and the builder writes their typed tables and their migrations, so you never write SQL. Every query is synchronous. The key never leaves the device, so a lost key means lost data: the database moves the unreadable file aside and starts empty.
 
@@ -11,11 +23,19 @@ You describe your tables as plain Dart classes marked `@Table`, and the builder 
 |-------------|---------|-----|-----------------|-------|---------------|---------|
 | **Support** | Yes     | Yes | Yes (libsecret) | Yes   | Not encrypted | Yes     |
 
+## Features
+
+- **Encrypted on the device.** SQLite3MultipleCiphers with a random key kept in the Keychain, the Android Keystore, DPAPI or libsecret.
+- **Migrations written for you.** Each published version of the models is recorded, an added table or column gets its migration on its own, and a change that could lose rows stops the build with the step to write.
+- **Typed queries.** Filters, joins, full-text search, aggregates and pages on typed columns, and `stream()` on any query to follow its rows.
+- **Shared by every package.** Each package owns a module of tables, prefixed with its name, in the one file of the app.
+- **DevTools tab.** In debug builds, the modules, their tables, their rows and the last statements with their timings.
+
 ## Installation
 
 ```sh
-dart pub add fiber_database
-dart pub add dev:build_runner
+flutter pub add fiber_database
+flutter pub add dev:build_runner
 ```
 
 The app encrypts the file with SQLite3MultipleCiphers, which its `pubspec.yaml` asks for:
@@ -27,7 +47,7 @@ hooks:
       source: sqlite3mc
 ```
 
-## Usage
+## Quick start
 
 ```dart
 import 'package:fiber_database/fiber_database.dart';
@@ -43,18 +63,26 @@ final class Note {
 
 Future<void> main() async {
   final db = await MyAppTables.open();
-  db.notes.insert(const NoteDraft(text: 'Buy milk'));
+  db.notes.insert(const NoteDraft('Buy milk'));
   db.notes.all.stream().listen((notes) => print('${notes.length} notes'));
 }
 ```
 
-`dart run build_runner build` writes `MyAppTables` for the package `my_app`, with one table per model. See the [example app](https://github.com/d-fiber/fiber_database/blob/main/example/lib/main.dart) for a notes screen with a relation, a search and a history of two versions.
+`dart run build_runner build` writes `MyAppTables` for the package `my_app`, with one table per model and a draft, `NoteDraft`, for the rows to insert.
 
-In debug builds, the `database` tab of Flutter DevTools shows the modules, their tables, their rows and the last statements. Turn it on in the `devtools_options.yaml` of the app:
+The `database` tab of Flutter DevTools is turned on in the `devtools_options.yaml` of the app:
 
 ```yaml
 extensions:
   - fiber_database: true
 ```
 
-The changes are in [CHANGELOG.md](https://github.com/d-fiber/fiber_database/blob/main/CHANGELOG.md).
+## Documentation
+
+- [API reference](https://pub.dev/documentation/fiber_database/latest/) for the annotations, the queries and the writes.
+- [Example](https://github.com/d-fiber/fiber_database/blob/main/example/lib/main.dart) for a notes screen with a relation, a search and a history of two versions.
+- [Changelog](https://github.com/d-fiber/fiber_database/blob/main/CHANGELOG.md) for the changes of each version.
+
+## License
+
+Copyright (C) 2026 Fiber. All rights reserved. The terms are in [LICENSE](https://github.com/d-fiber/fiber_database/blob/main/LICENSE).
