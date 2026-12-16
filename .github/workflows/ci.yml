@@ -254,11 +254,11 @@ jobs:
         env:
           VERSION: ${{ needs.release-check.outputs.version }}
         run: |
-          git tag "v$VERSION"
-          git push origin "v$VERSION"
+          git tag "fiber_database-v$VERSION"
+          git push origin "fiber_database-v$VERSION"
       - name: Start the publication
         if: steps.published.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.release-check.outputs.version }}
-        run: gh workflow run publish.yml --ref "v$VERSION"
+        run: gh workflow run publish.yml --ref "fiber_database-v$VERSION"
