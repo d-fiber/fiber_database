@@ -30,22 +30,28 @@ jobs:
         run: flutter pub get
       - working-directory: devtools
         run: flutter pub get
-      - run: dart format --set-exit-if-changed .
+      - run: dart format --page-width 120 --set-exit-if-changed .
       - run: dart analyze --fatal-infos .
 
   test:
-    name: Test (Flutter ${{ matrix.channel }})
+    name: Test (Flutter ${{ matrix.version || matrix.channel }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    continue-on-error: ${{ matrix.channel == 'beta' }}
     strategy:
       fail-fast: false
       matrix:
         channel: [stable, beta]
+        version: ["", "3.47.0"]
+        exclude:
+          - channel: beta
+            version: "3.47.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           channel: ${{ matrix.channel }}
+          flutter-version: ${{ matrix.version }}
           cache: true
       - run: flutter pub get
       - run: flutter test
@@ -166,10 +172,45 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
         run: bash .github/scripts/check_title.sh "$TITLE"
 
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: bash .github/scripts/check_commits.sh "$BASE" "$HEAD"
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - working-directory: example
+        run: flutter pub get
+      - working-directory: devtools
+        run: flutter pub get
+      - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932
+        with:
+          scan-args: |-
+            --recursive
+            ./
+
   ci-passed:
     name: CI passed
     if: always()
-    needs: [analyze, test, downgrade, coverage, devtools, score, docs, publish-dry-run, release-check, pull-request-title]
+    needs: [analyze, test, downgrade, coverage, devtools, score, docs, publish-dry-run, release-check, pull-request-title, commits, audit]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
