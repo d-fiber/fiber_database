@@ -1,3 +1,8 @@
+## 1.0.1
+
+* Requires `fiber_observable` 1.0.1, `analyzer` 14.8.0, `collection` 1.19.1, `dart_style` 3.1.14, `glob` 2.2.0, `meta` 1.19.0, `pub_semver` 2.2.1 and `sqlite3` 3.9.3 or later, their latest versions.
+* Builds the DevTools extension on `devtools_extensions` and `devtools_app_shared` 0.6.
+
 ## 1.0.0
 
 * Adds `Database`, one SQLite database for the whole app, kept in `app.sqlite` in the support folder of the app and shared by every package that stores data.
