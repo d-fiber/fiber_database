@@ -15,7 +15,7 @@ dependencies:
   build: ^5.0.0
   collection: ^1.19.1
   dart_style: ^3.1.14
-  fiber_observable: ^1.0.1
+  fiber_observable: ^2.0.0
   flutter:
     sdk: flutter
   flutter_secure_storage: ^11.2.0

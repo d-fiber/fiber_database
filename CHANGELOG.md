@@ -1,6 +1,7 @@
 ## 1.1.0
 
 * Adds `Database.reset()`, for tests: it closes the database and forgets every lease, so that the next test opens its own database even when a package never released its lease. A lease taken before it reads as released.
+* Requires `fiber_observable` 2.0.0 or later, its latest version (`toObservable()` is now `observable()`).
 
 ## 1.0.1
 

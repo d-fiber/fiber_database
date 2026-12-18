@@ -99,7 +99,7 @@ abstract final class Database {
   /// Database.isInitialized.stream.listen(render); // true, then false
   /// lease.release();
   /// ```
-  static final Observable<bool> isInitialized = _isInitialized.toObservable();
+  static final Observable<bool> isInitialized = _isInitialized.observable();
 
   /// The last time the database could not read its file and started over
   /// empty, since the app started; `null` when it never had to.
@@ -122,7 +122,7 @@ abstract final class Database {
   /// [DatabaseKeyUnavailableError] and leaves the file as it is. Call it
   /// again later, such as when the app comes back to the foreground: the
   /// next call tries again.
-  static final Observable<DatabaseRecovery?> recovery = _recovery.toObservable();
+  static final Observable<DatabaseRecovery?> recovery = _recovery.observable();
 
   static DatabaseConnection? get _connection => _openConnection;
 
