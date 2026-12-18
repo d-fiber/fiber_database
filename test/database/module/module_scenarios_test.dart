@@ -29,7 +29,6 @@
 
 import 'package:fiber_database/fiber_database.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/common.dart' show CommonDatabase;
 import 'package:sqlite3/sqlite3.dart' hide Database;
 
 import '../../support/scenario_support.dart';
@@ -413,7 +412,7 @@ void main() {
       name: 'cart',
       migrations: [
         create('cart_items'),
-        DatabaseMigration.code((CommonDatabase database) => seen.add(hasTable(database: database, name: 'cart_items'))),
+        DatabaseMigration.code((database) => seen.add(hasTable(database: database, name: 'cart_items'))),
       ],
     );
 
