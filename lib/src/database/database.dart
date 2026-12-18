@@ -210,6 +210,31 @@ abstract final class Database {
   @visibleForTesting
   static int get leaseCount => _connection?.leases ?? 0;
 
+  /// Closes the database and forgets it with every lease, so that the next
+  /// test opens its own database, even when a lease of the last one was
+  /// never released.
+  ///
+  /// A package that holds the database for as long as the app lives never
+  /// releases its lease, and the database would stay open from one test to
+  /// the next: the next [initialize] would do nothing, and the test would
+  /// read the data of the one before. A lease taken before it throws a
+  /// [DatabaseLeaseReleasedError] when read, and releasing it does nothing.
+  ///
+  /// ```dart
+  /// tearDown(Database.reset);
+  /// ```
+  @visibleForTesting
+  static void reset() {
+    final connection = _connection;
+    _opening = null;
+    _keys = null;
+    if (connection == null) return;
+    _connection = null;
+    connection.close();
+    TableChanges.closeOf(connection.database);
+    connection.database.close();
+  }
+
   /// A lease of the open database for [module], once its tables are up to
   /// date.
   ///

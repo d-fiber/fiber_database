@@ -47,6 +47,10 @@ final class DatabaseConnection {
   /// first lease.
   bool isClaimed = false;
 
+  /// Whether `Database.reset()` closed [database], so that the leases taken
+  /// before it hold nothing anymore.
+  bool isClosed = false;
+
   /// The connection to [database], which calls [onRelease] after each
   /// release.
   DatabaseConnection({required this.database, required this.onRelease});
@@ -60,9 +64,17 @@ final class DatabaseConnection {
     isClaimed = true;
   }
 
-  /// Counts one lease less, then calls [onRelease].
+  /// Counts one lease less, then calls [onRelease]; does nothing once
+  /// [close] ran.
   void release() {
+    if (isClosed) return;
     leases--;
     onRelease();
+  }
+
+  /// Forgets every lease, for `Database.reset()`, which closes [database].
+  void close() {
+    isClosed = true;
+    leases = 0;
   }
 }
