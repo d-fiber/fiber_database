@@ -3,7 +3,7 @@ description: >-
   One encrypted SQLite database for a Flutter app, with typed tables and
   migrations that a builder writes from plain Dart classes, shared by every
   package that stores data.
-version: 1.0.1
+version: 1.1.0
 repository: https://github.com/d-fiber/fiber_database
 
 environment:
@@ -15,7 +15,7 @@ dependencies:
   build: ^5.0.0
   collection: ^1.19.1
   dart_style: ^3.1.14
-  fiber_observable: ^1.0.1
+  fiber_observable: ^2.0.0
   flutter:
     sdk: flutter
   flutter_secure_storage: ^11.2.0

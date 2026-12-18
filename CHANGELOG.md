@@ -1,3 +1,8 @@
+## 1.1.0
+
+* Adds `Database.reset()`, for tests: it closes the database and forgets every lease, so that the next test opens its own database even when a package never released its lease. A lease taken before it reads as released.
+* Requires `fiber_observable` 2.0.0 or later, its latest version (`toObservable()` is now `observable()`).
+
 ## 1.0.1
 
 * Requires `fiber_observable` 1.0.1, `analyzer` 14.8.0, `collection` 1.19.1, `dart_style` 3.1.14, `glob` 2.2.0, `meta` 1.19.0, `pub_semver` 2.2.1 and `sqlite3` 3.9.3 or later, their latest versions.

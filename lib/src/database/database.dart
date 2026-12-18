@@ -99,7 +99,7 @@ abstract final class Database {
   /// Database.isInitialized.stream.listen(render); // true, then false
   /// lease.release();
   /// ```
-  static final Observable<bool> isInitialized = _isInitialized.toObservable();
+  static final Observable<bool> isInitialized = _isInitialized.observable();
 
   /// The last time the database could not read its file and started over
   /// empty, since the app started; `null` when it never had to.
@@ -122,7 +122,7 @@ abstract final class Database {
   /// [DatabaseKeyUnavailableError] and leaves the file as it is. Call it
   /// again later, such as when the app comes back to the foreground: the
   /// next call tries again.
-  static final Observable<DatabaseRecovery?> recovery = _recovery.toObservable();
+  static final Observable<DatabaseRecovery?> recovery = _recovery.observable();
 
   static DatabaseConnection? get _connection => _openConnection;
 
@@ -209,6 +209,31 @@ abstract final class Database {
   /// How many leases are held now.
   @visibleForTesting
   static int get leaseCount => _connection?.leases ?? 0;
+
+  /// Closes the database and forgets it with every lease, so that the next
+  /// test opens its own database, even when a lease of the last one was
+  /// never released.
+  ///
+  /// A package that holds the database for as long as the app lives never
+  /// releases its lease, and the database would stay open from one test to
+  /// the next: the next [initialize] would do nothing, and the test would
+  /// read the data of the one before. A lease taken before it throws a
+  /// [DatabaseLeaseReleasedError] when read, and releasing it does nothing.
+  ///
+  /// ```dart
+  /// tearDown(Database.reset);
+  /// ```
+  @visibleForTesting
+  static void reset() {
+    final connection = _connection;
+    _opening = null;
+    _keys = null;
+    if (connection == null) return;
+    _connection = null;
+    connection.close();
+    TableChanges.closeOf(connection.database);
+    connection.database.close();
+  }
 
   /// A lease of the open database for [module], once its tables are up to
   /// date.

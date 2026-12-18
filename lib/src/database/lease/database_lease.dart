@@ -62,16 +62,24 @@ final class DatabaseLease {
     connection.acquire();
   }
 
-  /// Whether [release] was called.
-  bool get isReleased => _connection == null;
+  /// Whether [release] was called, or `Database.reset()` closed the
+  /// database in a test.
+  bool get isReleased => _connection?.isClosed ?? true;
 
   /// The database, to read and write the tables of [module].
   ///
   /// Every module shares it: touch only the tables of [module], and never
   /// close it.
   ///
-  /// Throws a [DatabaseLeaseReleasedError] after [release].
-  CommonDatabase get database => (_connection ?? (throw DatabaseLeaseReleasedError(module.name))).database;
+  /// Throws a [DatabaseLeaseReleasedError] after [release], and after
+  /// `Database.reset()` in a test.
+  CommonDatabase get database {
+    final connection = _connection;
+    if (connection == null || connection.isClosed) {
+      throw DatabaseLeaseReleasedError(module.name);
+    }
+    return connection.database;
+  }
 
   /// How many callbacks of [whenReleased] wait for the release, for the
   /// tests.
