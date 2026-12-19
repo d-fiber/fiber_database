@@ -1,3 +1,7 @@
+## 1.1.1
+
+* Requires `path_provider` 2.1.7 or later, its latest version.
+
 ## 1.1.0
 
 * Adds `Database.reset()`, for tests: it closes the database and forgets every lease, so that the next test opens its own database even when a package never released its lease. A lease taken before it reads as released.
