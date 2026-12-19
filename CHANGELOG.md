@@ -1,3 +1,7 @@
+## 1.1.2
+
+* Requires `fiber_observable` 2.1.0 or later, its latest version.
+
 ## 1.1.1
 
 * Requires `path_provider` 2.1.7 or later, its latest version.
