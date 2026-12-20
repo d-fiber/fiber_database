@@ -40,6 +40,7 @@ import 'package:fiber_database/src/database/open/open_database.dart'
     if (dart.library.io) 'package:fiber_database/src/database/open/open_database_native.dart'
     if (dart.library.js_interop) 'package:fiber_database/src/database/open/open_database_web.dart';
 import 'package:fiber_database/src/database/recovery/database_recovery.dart';
+import 'package:fiber_database/src/database/recovery/database_unreadable_exception.dart';
 import 'package:fiber_database/src/devtools/database_inspector.dart';
 import 'package:fiber_database/src/error/database_setup_error.dart';
 import 'package:fiber_database/src/table/change/table_changes.dart';
@@ -151,16 +152,33 @@ abstract final class Database {
   /// `isExcludedFromBackup`. The first call that opens the database
   /// decides.
   ///
+  /// When the file cannot be read, it starts over empty and [recovery]
+  /// tells why. Pass `isRecoveryAllowed: false` where no user is there to
+  /// see it, such as in a job woken by the system right after a reboot,
+  /// when the key store may not be ready yet: the file and the key are then
+  /// left as they are, and it throws a [DatabaseUnreadableException]. The
+  /// next call tries again, and the next launch of the app decides.
+  ///
+  /// ```dart
+  /// try {
+  ///   await Database.initialize(isRecoveryAllowed: false);
+  /// } on DatabaseUnreadableException {
+  ///   return tryAgainLater();
+  /// }
+  /// ```
+  ///
   /// [database] and [keys] replace the file and the system key store in a
   /// test.
   static Future<void> initialize({
     bool isExcludedFromBackup = true,
+    bool isRecoveryAllowed = true,
     @visibleForTesting CommonDatabase? database,
     @visibleForTesting DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
   }) => _opening ??= _open(
     database: database,
     keys: keys,
     isExcludedFromBackup: isExcludedFromBackup,
+    isRecoveryAllowed: isRecoveryAllowed,
   ).catchError(_forgetFailedOpening);
 
   /// Opens the database if needed, brings the tables of [module] up to
@@ -181,13 +199,19 @@ abstract final class Database {
   static Future<DatabaseLease> open({
     required DatabaseModule module,
     bool isExcludedFromBackup = true,
+    bool isRecoveryAllowed = true,
     @visibleForTesting CommonDatabase? database,
     @visibleForTesting DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
     @visibleForTesting DatabaseClock clock = systemClock,
   }) async {
     _pendingOpens++;
     try {
-      await initialize(database: database, keys: keys, isExcludedFromBackup: isExcludedFromBackup);
+      await initialize(
+        database: database,
+        keys: keys,
+        isExcludedFromBackup: isExcludedFromBackup,
+        isRecoveryAllowed: isRecoveryAllowed,
+      );
       _connection?.isClaimed = true;
       return lease(module, clock: clock);
     } finally {
@@ -268,6 +292,7 @@ abstract final class Database {
     required CommonDatabase? database,
     required DatabaseKeyStore keys,
     required bool isExcludedFromBackup,
+    required bool isRecoveryAllowed,
   }) async {
     final opened =
         database ??
@@ -275,6 +300,7 @@ abstract final class Database {
           name: fileName,
           keys: keys,
           isExcludedFromBackup: isExcludedFromBackup,
+          isRecoveryAllowed: isRecoveryAllowed,
           onRecovery: (recovery) => _recovery.value = recovery,
         );
     try {

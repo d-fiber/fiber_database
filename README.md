@@ -17,7 +17,7 @@
   <a href="https://github.com/d-fiber/fiber_database/blob/main/CHANGELOG.md">Changelog</a>
 </p>
 
-You describe your tables as plain Dart classes marked `@Table`, and the builder writes their typed tables and their migrations, so you never write SQL. Every query is synchronous. The key never leaves the device, so a lost key means lost data: the database moves the unreadable file aside and starts empty.
+You describe your tables as plain Dart classes marked `@Table`, and the builder writes their typed tables and their migrations, so you never write SQL. Every query is synchronous. The key never leaves the device, so a lost key means lost data: the database moves the unreadable file aside and starts empty, unless it is opened with `isRecoveryAllowed: false`, as code woken in the background should.
 
 |             | Android | iOS | Linux           | macOS | Web           | Windows |
 |-------------|---------|-----|-----------------|-------|---------------|---------|

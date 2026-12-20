@@ -126,6 +126,28 @@ void main() {
     expect(hasTable(database: lease.database, name: 'notes_pages'), isTrue);
   });
 
+  test('an open without recovery leaves a file it cannot read for the next launch', () async {
+    // Arrange
+    final first = await Database.open(module: notes(), keys: folder.keys);
+    first.database
+      ..execute("INSERT INTO notes_pages VALUES ('kept')")
+      ..execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    first.release();
+    final key = folder.keys.key;
+    folder.keys.key = null;
+
+    // Act
+    final opening = Database.open(module: notes(), keys: folder.keys, isRecoveryAllowed: false);
+
+    // Assert
+    await expectLater(opening, throwsA(isA<DatabaseUnreadableException>()));
+    expect(Database.isInitialized.value, isFalse);
+    expect(Database.recovery.value, isNull);
+    folder.keys.key = key;
+    final lease = await openApp();
+    expect(countRows(database: lease.database, table: 'notes_pages'), 1);
+  });
+
   test('foreign keys are set on the file', () async {
     // Arrange
     final lease = await openApp();
