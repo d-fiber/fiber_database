@@ -34,6 +34,7 @@ import 'package:fiber_database/src/database/key/database_key_store.dart';
 import 'package:fiber_database/src/database/open/backup_exclusion.dart';
 import 'package:fiber_database/src/database/open/encrypted_database.dart';
 import 'package:fiber_database/src/database/recovery/database_recovery.dart';
+import 'package:fiber_database/src/database/recovery/database_unreadable_exception.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -68,11 +69,15 @@ const List<Duration> _lockPauses = [
 /// of an older version is moved; on iOS and macOS its files are marked
 /// `isExcludedFromBackup`. The key stays on the device, so a backup of the
 /// file could never be read on another one.
+///
+/// When not [isRecoveryAllowed], a file that cannot be read throws a
+/// [DatabaseUnreadableException] instead of starting over.
 @internal
 Future<CommonDatabase> openDatabase({
   required String name,
   required DatabaseKeyStore keys,
   bool isExcludedFromBackup = true,
+  bool isRecoveryAllowed = true,
   void Function(DatabaseRecovery recovery)? onRecovery,
 }) async {
   final support = await getApplicationSupportDirectory();
@@ -81,7 +86,12 @@ Future<CommonDatabase> openDatabase({
       : support;
   await folder.create(recursive: true);
   final file = File(p.join(folder.path, name));
-  final database = await openEncryptedDatabase(file: file, keys: keys, onRecovery: onRecovery);
+  final database = await openEncryptedDatabase(
+    file: file,
+    keys: keys,
+    isRecoveryAllowed: isRecoveryAllowed,
+    onRecovery: onRecovery,
+  );
   markExcludedFromBackup(paths: [for (final suffix in _parts) '${file.path}$suffix'], isExcluded: isExcludedFromBackup);
   return database;
 }

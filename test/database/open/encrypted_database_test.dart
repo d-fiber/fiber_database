@@ -127,6 +127,83 @@ void main() {
     expect(database.select("SELECT name FROM sqlite_master WHERE name = 'notes'"), isEmpty);
   });
 
+  List<String> filesAside() => [
+    for (final entity in folder.listSync())
+      if (entity.path.contains('.unreadable-')) entity.path,
+  ];
+
+  test('without recovery, a lost key throws and leaves the file and the key store as they are', () async {
+    // Arrange
+    await writeSecret();
+    final before = file.readAsBytesSync();
+    keys.key = null;
+
+    // Act
+    final opening = openEncryptedDatabase(file: file, keys: keys, isRecoveryAllowed: false, retryDelays: const []);
+
+    // Assert
+    await expectLater(
+      opening,
+      throwsA(
+        isA<DatabaseUnreadableException>()
+            .having((error) => error.reason, 'reason', DatabaseRecoveryReason.keyLost)
+            .having((error) => error.path, 'path', file.path)
+            .having((error) => error.toString(), 'toString', contains('left as it is')),
+      ),
+    );
+    expect(file.readAsBytesSync(), before);
+    expect(filesAside(), isEmpty);
+    expect(keys.key, isNull);
+  });
+
+  test('without recovery, a file the key cannot read throws and is kept', () async {
+    // Arrange
+    await writeSecret();
+    final before = file.readAsBytesSync();
+    final other = DatabaseKey.generate();
+    keys.key = other;
+
+    // Act
+    final opening = openEncryptedDatabase(file: file, keys: keys, isRecoveryAllowed: false);
+
+    // Assert
+    await expectLater(
+      opening,
+      throwsA(
+        isA<DatabaseUnreadableException>().having((error) => error.reason, 'reason', DatabaseRecoveryReason.unreadable),
+      ),
+    );
+    expect(file.readAsBytesSync(), before);
+    expect(filesAside(), isEmpty);
+    expect(keys.key, other);
+  });
+
+  test('without recovery, the file reads with its key', () async {
+    // Arrange
+    await writeSecret();
+
+    // Act
+    final database = await openEncryptedDatabase(file: file, keys: keys, isRecoveryAllowed: false);
+    addTearDown(database.close);
+
+    // Assert
+    expect(database.select('SELECT text FROM notes').single['text'], 'card declined');
+  });
+
+  test('without recovery, a missing file still starts a new database', () async {
+    // Arrange
+    final existed = file.existsSync();
+
+    // Act
+    final database = await openEncryptedDatabase(file: file, keys: keys, isRecoveryAllowed: false);
+    addTearDown(database.close);
+
+    // Assert
+    expect(existed, isFalse);
+    expect(keys.key, isNotNull);
+    database.execute('CREATE TABLE notes (text TEXT)');
+  });
+
   test('a key store that refuses the key stops with a setup error', () async {
     // Arrange
     keys.isRefusing = true;

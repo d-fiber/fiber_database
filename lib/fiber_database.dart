@@ -84,6 +84,7 @@ export 'package:fiber_database/src/database/module/database_module.dart';
 export 'package:fiber_database/src/database/module/module_name.dart';
 export 'package:fiber_database/src/database/module/raw_module_name.dart';
 export 'package:fiber_database/src/database/recovery/database_recovery.dart';
+export 'package:fiber_database/src/database/recovery/database_unreadable_exception.dart';
 export 'package:fiber_database/src/error/database_setup_error.dart';
 export 'package:fiber_database/src/schema/table/on_change.dart';
 export 'package:fiber_database/src/table/client/table_client.dart';

@@ -43,12 +43,14 @@ Future<WasmSqlite3>? _sqlite;
 /// It is not encrypted and [keys] is not read: the key would sit in the
 /// same browser as the data, so it would protect nothing. A browser has no
 /// backup to leave it out of, and never recovers a file, so
-/// [isExcludedFromBackup] and [onRecovery] are not used.
+/// [isExcludedFromBackup], [isRecoveryAllowed] and [onRecovery] are not
+/// used.
 @internal
 Future<CommonDatabase> openDatabase({
   required String name,
   required DatabaseKeyStore keys,
   bool isExcludedFromBackup = true,
+  bool isRecoveryAllowed = true,
   void Function(DatabaseRecovery recovery)? onRecovery,
 }) async {
   final loading = _sqlite ??= _load();

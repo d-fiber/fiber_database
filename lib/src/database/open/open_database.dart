@@ -38,6 +38,7 @@ Future<CommonDatabase> openDatabase({
   required String name,
   required DatabaseKeyStore keys,
   bool isExcludedFromBackup = true,
+  bool isRecoveryAllowed = true,
   void Function(DatabaseRecovery recovery)? onRecovery,
 }) => throw UnsupportedError('No SQLite on this platform.');
 

@@ -34,6 +34,7 @@ import 'package:fiber_database/src/database/key/database_key.dart';
 import 'package:fiber_database/src/database/key/database_key_store.dart';
 import 'package:fiber_database/src/database/key/key_name.dart';
 import 'package:fiber_database/src/database/recovery/database_recovery.dart';
+import 'package:fiber_database/src/database/recovery/database_unreadable_exception.dart';
 import 'package:fiber_database/src/error/database_setup_error.dart';
 import 'package:meta/meta.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -54,13 +55,16 @@ const int keptUnreadable = 2;
 /// left as it is, and a later open tries again. When the key is lost, or
 /// the file cannot be read with it, the file is never deleted: it is moved
 /// aside as `<name>.unreadable-<time>`, a new file starts with a new key,
-/// and [onRecovery] is told.
+/// and [onRecovery] is told. Unless [isRecoveryAllowed]: then it throws a
+/// [DatabaseUnreadableException], and the file and the key store stay as
+/// they are.
 ///
 /// Throws a [DatabaseNotEncryptedError] when the app cannot encrypt.
 @internal
 Future<Database> openEncryptedDatabase({
   required File file,
   required DatabaseKeyStore keys,
+  bool isRecoveryAllowed = true,
   void Function(DatabaseRecovery recovery)? onRecovery,
   List<Duration> retryDelays = keyRetryDelays,
 }) async {
@@ -87,12 +91,11 @@ Future<Database> openEncryptedDatabase({
       }
     }
   }
-  final recovery = isExisting
-      ? _quarantine(
-          file: file,
-          reason: kept == null ? DatabaseRecoveryReason.keyLost : DatabaseRecoveryReason.unreadable,
-        )
-      : null;
+  final reason = kept == null ? DatabaseRecoveryReason.keyLost : DatabaseRecoveryReason.unreadable;
+  if (isExisting && !isRecoveryAllowed) {
+    throw DatabaseUnreadableException(reason: reason, path: file.path);
+  }
+  final recovery = isExisting ? _quarantine(file: file, reason: reason) : null;
   final key = DatabaseKey.generate();
   await _write(keys: keys, key: key);
   final database = _tryOpen(file: file, key: key) ?? (throw StateError('A new database refused its own key.'));
