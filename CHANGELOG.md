@@ -1,3 +1,7 @@
+## 1.2.1
+
+* Requires `fiber_observable` 3.0.1 or later, its latest version.
+
 ## 1.2.0
 
 * Requires `fiber_observable` 3.0.0 or later, its latest version. The `Observable` this package exports is the same as before: only `ObservableBoolean`, which it does not export, changed.
