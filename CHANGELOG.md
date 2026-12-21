@@ -1,3 +1,7 @@
+## 1.2.0
+
+* Requires `fiber_observable` 3.0.0 or later, its latest version. The `Observable` this package exports is the same as before: only `ObservableBoolean`, which it does not export, changed.
+
 ## 1.1.3
 
 * Adds `isRecoveryAllowed` to `Database.initialize` and `Database.open`. Set to `false`, a file that cannot be read with the key of the device is never moved aside and the key store is never touched: the open throws a `DatabaseUnreadableException`, and the next open tries again. Use it where no user is there, such as a job woken by the system right after a reboot.
