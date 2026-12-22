@@ -301,14 +301,15 @@ abstract final class Database {
           keys: keys,
           isExcludedFromBackup: isExcludedFromBackup,
           isRecoveryAllowed: isRecoveryAllowed,
+          lockTimeout: _busyTimeout,
           onRecovery: (recovery) => _recovery.value = recovery,
         );
     try {
+      waitForLocks(database: opened, timeout: _busyTimeout);
       opened
         ..execute('PRAGMA foreign_keys = ON')
         ..execute('PRAGMA synchronous = NORMAL')
         ..execute('PRAGMA cache_size = -$_cacheKibibytes');
-      waitForLocks(database: opened, timeout: _busyTimeout);
       ModuleVersions(opened).createTable();
     } on Object {
       opened.close();

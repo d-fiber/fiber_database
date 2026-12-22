@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'dart:io';
-import 'dart:math';
 
 import 'package:fiber_database/src/database/key/database_key_store.dart';
 import 'package:fiber_database/src/database/open/backup_exclusion.dart';
@@ -40,25 +39,10 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/common.dart';
 
+export 'package:fiber_database/src/database/open/lock_wait.dart' show waitForLocks;
+
 /// The suffixes of the files SQLite writes next to a database.
 const List<String> _parts = ['', '-wal', '-shm', '-journal'];
-
-/// The pauses between two tries of a write that waits for a lock, spaced as
-/// SQLite spaces them; the last one repeats.
-const List<Duration> _lockPauses = [
-  Duration(milliseconds: 1),
-  Duration(milliseconds: 2),
-  Duration(milliseconds: 5),
-  Duration(milliseconds: 10),
-  Duration(milliseconds: 15),
-  Duration(milliseconds: 20),
-  Duration(milliseconds: 25),
-  Duration(milliseconds: 25),
-  Duration(milliseconds: 25),
-  Duration(milliseconds: 50),
-  Duration(milliseconds: 50),
-  Duration(milliseconds: 100),
-];
 
 /// Opens the file [name] in the app support folder, which the user does
 /// not see and the system does not clear, encrypted with the key of
@@ -72,12 +56,16 @@ const List<Duration> _lockPauses = [
 ///
 /// When not [isRecoveryAllowed], a file that cannot be read throws a
 /// [DatabaseUnreadableException] instead of starting over.
+///
+/// From its first statement, the connection waits up to [lockTimeout] for
+/// the lock of another connection to the file.
 @internal
 Future<CommonDatabase> openDatabase({
   required String name,
   required DatabaseKeyStore keys,
   bool isExcludedFromBackup = true,
   bool isRecoveryAllowed = true,
+  Duration lockTimeout = Duration.zero,
   void Function(DatabaseRecovery recovery)? onRecovery,
 }) async {
   final support = await getApplicationSupportDirectory();
@@ -90,6 +78,7 @@ Future<CommonDatabase> openDatabase({
     file: file,
     keys: keys,
     isRecoveryAllowed: isRecoveryAllowed,
+    lockTimeout: lockTimeout,
     onRecovery: onRecovery,
   );
   markExcludedFromBackup(paths: [for (final suffix in _parts) '${file.path}$suffix'], isExcluded: isExcludedFromBackup);
@@ -124,28 +113,4 @@ Future<Directory> androidFolder({
     }
   }
   return target;
-}
-
-/// Makes a write on [database] wait up to [timeout] for the lock of another
-/// connection, such as a background isolate, timed on the clock.
-///
-/// The busy timeout of SQLite adds up the pauses it planned, not the time
-/// spent: a signal that ends a pause early, as the Dart profiler of a debug
-/// build sends on Linux and Android, cuts 2.5 s down to a few milliseconds.
-/// `sleep` goes back to sleep after such a signal.
-@internal
-void waitForLocks({required CommonDatabase database, required Duration timeout}) {
-  final waited = Stopwatch();
-  database.busyHandler = (count) {
-    if (count == 0) {
-      waited
-        ..reset()
-        ..start();
-    }
-    final left = timeout - waited.elapsed;
-    if (left <= Duration.zero) return false;
-    final pause = _lockPauses[min(count, _lockPauses.length - 1)];
-    sleep(pause < left ? pause : left);
-    return true;
-  };
 }
