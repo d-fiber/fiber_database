@@ -33,6 +33,7 @@ import 'dart:io';
 import 'package:fiber_database/src/database/key/database_key.dart';
 import 'package:fiber_database/src/database/key/database_key_store.dart';
 import 'package:fiber_database/src/database/key/key_name.dart';
+import 'package:fiber_database/src/database/open/lock_wait.dart';
 import 'package:fiber_database/src/database/recovery/database_recovery.dart';
 import 'package:fiber_database/src/database/recovery/database_unreadable_exception.dart';
 import 'package:fiber_database/src/error/database_setup_error.dart';
@@ -65,6 +66,7 @@ Future<Database> openEncryptedDatabase({
   required File file,
   required DatabaseKeyStore keys,
   bool isRecoveryAllowed = true,
+  Duration lockTimeout = Duration.zero,
   void Function(DatabaseRecovery recovery)? onRecovery,
   List<Duration> retryDelays = keyRetryDelays,
 }) async {
@@ -76,14 +78,14 @@ Future<Database> openEncryptedDatabase({
     kept = await _read(keys: keys, retryDelays: const []);
   }
   if (kept != null) {
-    final database = _tryOpen(file: file, key: kept);
+    final database = _tryOpen(file: file, key: kept, lockTimeout: lockTimeout);
     if (database != null) return database;
   }
   final next = keys.named(KeyName.nextDatabase);
   if (isExisting) {
     final pending = await _read(keys: next, retryDelays: retryDelays);
     if (pending != null) {
-      final database = _tryOpen(file: file, key: pending);
+      final database = _tryOpen(file: file, key: pending, lockTimeout: lockTimeout);
       if (database != null) {
         await _write(keys: keys, key: pending);
         await _delete(next);
@@ -98,7 +100,9 @@ Future<Database> openEncryptedDatabase({
   final recovery = isExisting ? _quarantine(file: file, reason: reason) : null;
   final key = DatabaseKey.generate();
   await _write(keys: keys, key: key);
-  final database = _tryOpen(file: file, key: key) ?? (throw StateError('A new database refused its own key.'));
+  final database =
+      _tryOpen(file: file, key: key, lockTimeout: lockTimeout) ??
+      (throw StateError('A new database refused its own key.'));
   if (recovery != null) {
     developer.log(
       'The database could not be read (${recovery.reason.name}) and starts '
@@ -111,9 +115,12 @@ Future<Database> openEncryptedDatabase({
   return database;
 }
 
-/// [file] opened with [key], `null` when it cannot be read with it.
-Database? _tryOpen({required File file, required DatabaseKey key}) {
+/// [file] opened with [key], `null` when it cannot be read with it. The
+/// connection waits up to [lockTimeout] for the lock of another one from
+/// its first statement, since reading the key reads the file.
+Database? _tryOpen({required File file, required DatabaseKey key, required Duration lockTimeout}) {
   final database = sqlite3.open(file.path);
+  waitForLocks(database: database, timeout: lockTimeout);
   try {
     if (database.select('PRAGMA cipher').isEmpty) {
       throw DatabaseNotEncryptedError();

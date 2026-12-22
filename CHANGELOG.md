@@ -1,3 +1,8 @@
+## 1.2.2
+
+* A connection waits for the lock of another one from its first statement. The setup of the file used to run before the wait was set, so opening the database while another connection wrote to it, such as a job woken by the system while the app writes, failed at once with `database is locked`.
+* Requires `fiber_observable` 3.0.3 or later, its latest version.
+
 ## 1.2.1
 
 * Requires `fiber_observable` 3.0.1 or later, its latest version.
