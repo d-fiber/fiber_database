@@ -1,3 +1,7 @@
+## 2.0.1
+
+* Requires `fiber_observable` 3.0.4 and `sqlite3` 3.9.4 or later, their latest versions. fiber_observable 3.0.4 accepts fiber_parity 2.0.0, so an app can use both.
+
 ## 2.0.0
 
 ### Breaking changes
