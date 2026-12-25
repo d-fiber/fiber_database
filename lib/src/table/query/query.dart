@@ -264,8 +264,8 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
   /// it reads none, its nulls left out.
   ///
   /// The sum of an `int` column is exact, past 2^53 too; one past the
-  /// largest `int` throws a `SqliteException` rather than answer a wrong
-  /// number.
+  /// largest `int` throws a [DatabaseSumOverflowError] rather than answer a
+  /// wrong number.
   N sum<N extends num>(OrderedPick<W, N?> column) =>
       _sumOf(_aggregate(function: 'sum', column: column(_columns()).column) as num? ?? 0);
 
@@ -607,12 +607,12 @@ base mixin _Pages<T extends Object, W extends Where<W>, U extends Updates<U>, Q 
   /// they were inserted, at most its size.
   ///
   /// Use it for a long list loaded as the user scrolls. A row written or
-  /// deleted between two pages neither repeats a row nor skips one. The
-  /// limit and the offset of this query are not read.
+  /// deleted between two pages neither repeats a row nor skips one.
   ///
   /// Throws a [DatabaseWithoutRowIdError] on a table declared with
-  /// `@Table(isWithoutRowId: true)`, and an [ArgumentError] when the size of
-  /// [request] is 0 or less.
+  /// `@Table(isWithoutRowId: true)`, an [ArgumentError] when the size of
+  /// [request] is 0 or less, and a [StateError] when this query has a limit
+  /// or an offset, which the size and the cursor of [request] replace.
   ///
   /// ```dart
   /// TablePageRequest? request = const TablePageRequest(size: 50);
@@ -624,6 +624,9 @@ base mixin _Pages<T extends Object, W extends Where<W>, U extends Updates<U>, Q 
   /// ```
   TablePage<T> page(TablePageRequest request) {
     request.checkSize();
+    if (_state.isNarrowed) {
+      throw StateError('A page reads by the size and the cursor of its request: drop the limit and the offset.');
+    }
     if (_session.shape.isWithoutRowId) {
       throw DatabaseWithoutRowIdError(_session.shape.name);
     }

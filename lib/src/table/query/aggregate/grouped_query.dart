@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:fiber_database/src/error/database_setup_error.dart';
 import 'package:fiber_database/src/table/field/field.dart';
 import 'package:fiber_database/src/table/query/aggregate/aggregate_query.dart';
 import 'package:fiber_database/src/table/read/row_source.dart';
@@ -66,8 +67,8 @@ final class GroupedQuery<W extends Object, K> {
   /// null.
   ///
   /// The sum of an `int` column is exact, past 2^53 too; one past the
-  /// largest `int` throws a `SqliteException` rather than answer a wrong
-  /// number.
+  /// largest `int` throws a [DatabaseSumOverflowError] rather than answer a
+  /// wrong number.
   AggregateQuery<K, N> sum<N extends num>(OrderedField<Object, N?> Function(W o) column) => _aggregate(
     expression: 'coalesce(sum(v), 0)',
     value: column(_columns),

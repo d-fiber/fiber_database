@@ -29,6 +29,7 @@
 
 import 'package:fiber_database/src/annotation/key/key_generation.dart';
 import 'package:fiber_database/src/table/field/where.dart';
+import 'package:fiber_database/src/table/row/well_formed_text.dart';
 import 'package:fiber_database/src/table/shape/column_rule.dart';
 import 'package:fiber_database/src/table/shape/table_shape.dart';
 import 'package:fiber_database/src/table/write/key_generator.dart';
@@ -134,12 +135,20 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
   /// The row an upsert of [values] stored, for a table whose
   /// [isRowKnownOnUpsert].
   List<Object?> upsertedRow(List<Object?> values) =>
-      values.any(_isNotANumber) ? values.map(_asStored).toList() : values;
+      values.any(_isChangedWhenStored) ? values.map(_asStored).toList() : values;
 
-  /// [value] as stored: a double that is not a number is stored as null.
-  static Object? _asStored(Object? value) => _isNotANumber(value) ? null : value;
+  /// [value] as stored: a double that is not a number is stored as null,
+  /// and a lone surrogate of a text as U+FFFD.
+  static Object? _asStored(Object? value) => switch (value) {
+    final String text => text.wellFormed,
+    _ when _isNotANumber(value) => null,
+    _ => value,
+  };
 
   static bool _isNotANumber(Object? value) => value is double && value.isNaN;
+
+  static bool _isChangedWhenStored(Object? value) =>
+      _isNotANumber(value) || (value is String && !identical(value.wellFormed, value));
 
   /// The index of [column] among the columns of the table.
   int indexOf(String column) => _columnIndex[column]!;

@@ -1,3 +1,11 @@
+## 3.0.0
+
+### Breaking changes
+
+* `insert`, `insertAll` and `upsert` give back a text that holds a lone surrogate as it is stored, with U+FFFD in place of the surrogate. They used to give back the text as written, so the returned row differed from the one `find` reads. Migration: none; compare with the row read back if the code relied on the surrogate.
+* `page` throws a `StateError` on a query that has a `limit` or an `offset`. It used to drop them without notice and read every row past the cursor. Migration: remove the `limit` and `offset`, which the size and the cursor of the `TablePageRequest` replace.
+* `sum` of an `int` column, and the grouped `sum`, throw a `DatabaseSumOverflowError` instead of a `SqliteException` when the total passes the largest `int`. A switch over `DatabaseSetupError` gets a new case. Migration: catch `DatabaseSumOverflowError` in place of `SqliteException`.
+
 ## 2.0.1
 
 * Requires `fiber_observable` 3.0.4 and `sqlite3` 3.9.4 or later, their latest versions. fiber_observable 3.0.4 accepts fiber_parity 2.0.0, so an app can use both.

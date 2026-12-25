@@ -33,6 +33,7 @@ import 'dart:typed_data';
 import 'package:fiber_database/src/table/condition/column_ref.dart';
 import 'package:fiber_database/src/table/condition/comparison_operator.dart';
 import 'package:fiber_database/src/table/condition/text_position.dart';
+import 'package:fiber_database/src/table/row/well_formed_text.dart';
 import 'package:fiber_database/src/table/sql/sql_statement.dart';
 import 'package:meta/meta.dart';
 
@@ -221,30 +222,17 @@ final class Membership extends Condition {
             ? '[${values.map(_json).join(',')}]'
             : jsonEncode([
                 for (final value in values)
-                  if (value case final String text) _wellFormed(text) else value,
+                  if (value case final String text) text.wellFormed else value,
               ]),
       )
       ..write(')');
     return true;
   }
 
-  /// [text] with each lone surrogate replaced by U+FFFD, as a bound text
-  /// reaches SQLite: JSON would write it as an escape that SQLite reads
-  /// back as other bytes, and the text would match no row.
-  static String _wellFormed(String text) {
-    if (!text.codeUnits.any(_isSurrogate)) return text;
-    return String.fromCharCodes([
-      for (final rune in text.runes)
-        if (_isSurrogate(rune)) 0xfffd else rune,
-    ]);
-  }
-
-  static bool _isSurrogate(int code) => code >= 0xd800 && code <= 0xdfff;
-
   static String _json(Object value) => switch (value) {
     double(isNaN: true) => 'null',
     double(isInfinite: true) => value > 0 ? '9e999' : '-9e999',
-    final String text => jsonEncode(_wellFormed(text)),
+    final String text => jsonEncode(text.wellFormed),
     _ => jsonEncode(value),
   };
 

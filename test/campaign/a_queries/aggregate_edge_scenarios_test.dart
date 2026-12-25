@@ -29,7 +29,6 @@
 
 import 'package:fiber_database/fiber_database.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/common.dart';
 
 import '../../support/scenario_support.dart';
 import '../../support/tables/stress/database.tables.g.dart';
@@ -130,8 +129,8 @@ void main() {
       expect('$total', '5');
     });
 
-    test('a sum past the largest int throws rather than answer a wrong '
-        'number', () {
+    test('a sum past the largest int throws a typed error rather than '
+        'answer a wrong number', () {
       // Arrange
       seed(const [MeasureDraft(score: 9223372036854775807), MeasureDraft(score: 1)]);
 
@@ -140,8 +139,8 @@ void main() {
       List<Group<int, int>> grouped() => stress.measures.groupBy((o) => o.rank).sum((o) => o.score).get();
 
       // Assert
-      expect(sum, throwsA(isA<SqliteException>()));
-      expect(grouped, throwsA(isA<SqliteException>()));
+      expect(sum, throwsA(isA<DatabaseSumOverflowError>().having((error) => error.table, 'table', 'stress_measures')));
+      expect(grouped, throwsA(isA<DatabaseSumOverflowError>()));
     });
 
     test('the sum of a double column adds the doubles, an infinity '
