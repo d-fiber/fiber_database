@@ -287,6 +287,21 @@ final class DatabaseManyRowsError extends DatabaseSetupError {
       );
 }
 
+/// A sum of an `int` column went past the largest `int`.
+final class DatabaseSumOverflowError extends DatabaseSetupError {
+  /// The table of the sum.
+  final String table;
+
+  /// The error of a sum of [table] past the largest `int`.
+  DatabaseSumOverflowError(this.table)
+    : super(
+        name: 'DatabaseSumOverflowError',
+        message:
+            'A sum of $table went past the largest int, 9223372036854775807, '
+            'so it has no exact answer: sum fewer rows, or a double column.',
+      );
+}
+
 /// A write read with `orThrow()` was rejected by a rule of its table.
 final class DatabaseWriteRejectedError extends DatabaseSetupError {
   /// The field and the rule it breaks, or `null`.

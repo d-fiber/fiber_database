@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:fiber_database/src/devtools/query_log.dart';
+import 'package:fiber_database/src/error/database_setup_error.dart';
 import 'package:fiber_database/src/schema/sql/sql_identifier.dart';
 import 'package:fiber_database/src/table/change/followed_rows.dart';
 import 'package:fiber_database/src/table/change/table_changes.dart';
@@ -190,15 +191,23 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
   }
 
   /// The single value of the single row [statement] selects.
-  Object? readValue(SqlStatement statement) => queryLog.timed(
-    sql: statement.text,
-    run: () => owner.statements.select(sql: statement.text, parameters: statement.parameters).rows.single.single,
-  );
+  Object? readValue(SqlStatement statement) => _selected(statement).single.single;
 
   @override
-  List<List<Object?>> readRows(SqlStatement statement) => queryLog.timed(
+  List<List<Object?>> readRows(SqlStatement statement) => _selected(statement);
+
+  /// The rows [statement] selects; a sum past the largest `int` throws a
+  /// [DatabaseSumOverflowError] rather than the error of SQLite.
+  List<List<Object?>> _selected(SqlStatement statement) => queryLog.timed(
     sql: statement.text,
-    run: () => owner.statements.select(sql: statement.text, parameters: statement.parameters).rows,
+    run: () {
+      try {
+        return owner.statements.select(sql: statement.text, parameters: statement.parameters).rows;
+      } on SqliteException catch (failure) {
+        if (failure.message != 'integer overflow') rethrow;
+        throw DatabaseSumOverflowError(shape.name);
+      }
+    },
   );
 
   /// The statement [sql], kept while the lease is held.

@@ -279,4 +279,28 @@ void main() {
     // Assert
     expect(read, throwsA(isA<DatabaseLeaseReleasedError>()));
   });
+
+  test('insert gives back the row as stored for a text with a lone surrogate', () {
+    // Arrange
+    const draft = NoteDraft(text: 'lone \uD800');
+
+    // Act
+    final inserted = notes.notes.insert(draft).orThrow();
+
+    // Assert
+    expect(inserted.text, 'lone \uFFFD');
+    expect(inserted.text, notes.notes.find(inserted.id)?.text);
+  });
+
+  test('insert gives back the row as stored for a local DateTime', () {
+    // Arrange
+    final draft = NoteDraft(text: 'pinned', pinnedAt: DateTime(2024, 3, 31, 2, 30));
+
+    // Act
+    final inserted = notes.notes.insert(draft).orThrow();
+
+    // Assert
+    expect(inserted.pinnedAt?.isUtc, isTrue);
+    expect(inserted.pinnedAt, notes.notes.find(inserted.id)?.pinnedAt);
+  });
 }

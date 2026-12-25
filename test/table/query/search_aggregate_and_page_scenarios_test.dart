@@ -33,6 +33,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/scenario_support.dart';
 import '../../support/tables/catalog/database.tables.g.dart';
 import '../../support/tables/catalog/genre.dart';
+import '../../support/tables/catalog/memo.dart';
 import '../../support/tables/catalog_bed.dart';
 
 void main() {
@@ -284,6 +285,19 @@ void main() {
       expect(page.items, hasLength(3));
       expect(page.isMoreAvailable, isFalse);
       expect(page.next, isNull);
+    });
+
+    test('a page of a query narrowed by a limit or an offset is refused', () {
+      // Arrange
+      db.memos.insertAll([for (var index = 0; index < 20; index++) MemoDraft('memo $index')]).orThrow();
+
+      // Act
+      TablePage<Memo> limited() => db.memos.all.limit(3).page(const TablePageRequest(size: 10));
+      TablePage<Memo> skipped() => db.memos.all.offset(3).page(const TablePageRequest(size: 10));
+
+      // Assert
+      expect(limited, throwsStateError);
+      expect(skipped, throwsStateError);
     });
   });
 }
