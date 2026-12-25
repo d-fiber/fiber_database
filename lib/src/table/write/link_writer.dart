@@ -48,13 +48,13 @@ final class LinkWriter {
   LinkWriter({required this.statements, required this.lists});
 
   static String _insert(ListShape<Object> list) =>
-      'INSERT INTO ${SqlIdentifier.quote(list.table)} '
-      '(${SqlIdentifier.quote(list.owner)}, ${SqlIdentifier.quote(list.item)}, '
-      '${SqlIdentifier.quote(ListShape.position)}) VALUES (?, ?, ?)';
+      'INSERT INTO ${sqlIdentifier.quote(list.table)} '
+      '(${sqlIdentifier.quote(list.owner)}, ${sqlIdentifier.quote(list.item)}, '
+      '${sqlIdentifier.quote(ListShape.position)}) VALUES (?, ?, ?)';
 
   static String _delete(ListShape<Object> list) =>
-      'DELETE FROM ${SqlIdentifier.quote(list.table)} '
-      'WHERE ${SqlIdentifier.quote(list.owner)} = ?';
+      'DELETE FROM ${sqlIdentifier.quote(list.table)} '
+      'WHERE ${sqlIdentifier.quote(list.owner)} = ?';
 
   /// Writes the lists of the owner whose key is [owner]: for each list, in
   /// order, the keys of its items in [items]. When [isReplacing], the items the

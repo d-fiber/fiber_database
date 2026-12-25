@@ -219,15 +219,32 @@ final class Membership extends Condition {
       ..writeParameter(
         values.any((value) => value is double && !value.isFinite)
             ? '[${values.map(_json).join(',')}]'
-            : jsonEncode(values),
+            : jsonEncode([
+                for (final value in values)
+                  if (value case final String text) _wellFormed(text) else value,
+              ]),
       )
       ..write(')');
     return true;
   }
 
+  /// [text] with each lone surrogate replaced by U+FFFD, as a bound text
+  /// reaches SQLite: JSON would write it as an escape that SQLite reads
+  /// back as other bytes, and the text would match no row.
+  static String _wellFormed(String text) {
+    if (!text.codeUnits.any(_isSurrogate)) return text;
+    return String.fromCharCodes([
+      for (final rune in text.runes)
+        if (_isSurrogate(rune)) 0xfffd else rune,
+    ]);
+  }
+
+  static bool _isSurrogate(int code) => code >= 0xd800 && code <= 0xdfff;
+
   static String _json(Object value) => switch (value) {
     double(isNaN: true) => 'null',
     double(isInfinite: true) => value > 0 ? '9e999' : '-9e999',
+    final String text => jsonEncode(_wellFormed(text)),
     _ => jsonEncode(value),
   };
 
@@ -328,26 +345,30 @@ final class TextMatch extends Condition {
   @override
   Set<String> get aliases => {column.alias};
 
+  /// The SQL matches compare the bytes of the texts in UTF-8, or use
+  /// `instr`, since `substr` on a text and `LIKE` stop at its first NUL
+  /// character: a text that holds one would match wrongly.
   @override
   void writeTo(SqlStatement statement) {
-    final length = text.runes.length;
     switch (position) {
       case TextPosition.start:
+        final bytes = utf8.encode(text);
         statement
-          ..write('substr(')
+          ..write('substr(CAST(')
           ..writeColumn(column)
-          ..write(', 1, ')
-          ..writeParameter(length)
+          ..write(' AS BLOB), 1, ')
+          ..writeParameter(bytes.length)
           ..write(') = ')
-          ..writeParameter(text);
+          ..writeParameter(bytes);
       case TextPosition.end:
+        final bytes = utf8.encode(text);
         statement
-          ..write('substr(')
+          ..write('substr(CAST(')
           ..writeColumn(column)
-          ..write(', ')
-          ..writeParameter(-length)
+          ..write(' AS BLOB), ')
+          ..writeParameter(-bytes.length)
           ..write(') = ')
-          ..writeParameter(text);
+          ..writeParameter(bytes);
       case TextPosition.anywhere:
         statement
           ..write('instr(')
@@ -357,19 +378,22 @@ final class TextMatch extends Condition {
           ..write(') > 0');
       case TextPosition.anywhereIgnoringCase:
         statement
+          ..write('instr(lower(')
           ..writeColumn(column)
-          ..write(' LIKE ')
-          ..writeParameter('%${_escaped(text)}%')
-          ..write(r" ESCAPE '\'");
+          ..write('), lower(')
+          ..writeParameter(text)
+          ..write(')) > 0');
       case TextPosition.pattern:
         statement
+          ..write('(instr(')
+          ..writeColumn(column)
+          ..write(', char(0)) = 0 AND ')
           ..writeColumn(column)
           ..write(' LIKE ')
-          ..writeParameter(text);
+          ..writeParameter(text)
+          ..write(')');
     }
   }
-
-  static String _escaped(String text) => text.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
 }
 
 /// The condition that every one of [conditions] holds.

@@ -49,8 +49,8 @@ void main() {
       const name = 'library_books_tags';
 
       // Act
-      final first = SqlIdentifier.quote(name);
-      final second = SqlIdentifier.quote(name);
+      final first = sqlIdentifier.quote(name);
+      final second = sqlIdentifier.quote(name);
 
       // Assert
       expect(first, '"library_books_tags"');
@@ -62,7 +62,7 @@ void main() {
       const name = 'books"; DROP TABLE x; --';
 
       // Act
-      void quote() => SqlIdentifier.quote(name);
+      void quote() => sqlIdentifier.quote(name);
 
       // Assert
       expect(quote, throwsFormatException);
@@ -75,14 +75,14 @@ void main() {
       final names = [for (var index = 0; index < 10000; index++) 'c$index'];
 
       // Act
-      final quoted = names.map(SqlIdentifier.quote).toList();
+      final quoted = names.map(sqlIdentifier.quote).toList();
 
       // Assert
       expect(quoted.first, '"c0"');
       expect(quoted.last, '"c9999"');
-      expect(SqlIdentifier.quote('c0'), '"c0"');
-      expect(() => SqlIdentifier.quote('C0'), throwsFormatException);
-      expect(() => SqlIdentifier.quote(''), throwsFormatException);
+      expect(sqlIdentifier.quote('c0'), '"c0"');
+      expect(() => sqlIdentifier.quote('C0'), throwsFormatException);
+      expect(() => sqlIdentifier.quote(''), throwsFormatException);
     });
   });
 

@@ -44,10 +44,10 @@ final class ViewSchema {
   const ViewSchema({required this.name, required this.query});
 
   /// The statement that creates this view.
-  String get createSql => 'CREATE VIEW ${SqlIdentifier.quote(name)} AS $query';
+  String get createSql => 'CREATE VIEW ${sqlIdentifier.quote(name)} AS $query';
 
   /// The statement that drops this view.
-  String get dropSql => 'DROP VIEW IF EXISTS ${SqlIdentifier.quote(name)}';
+  String get dropSql => 'DROP VIEW IF EXISTS ${sqlIdentifier.quote(name)}';
 
   @override
   bool operator ==(Object other) => other is ViewSchema && other.name == name && other.query == query;

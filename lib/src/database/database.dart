@@ -67,8 +67,7 @@ import 'package:sqlite3/common.dart';
 /// ]);
 /// lease.release();
 /// ```
-// ignore: avoid_classes_with_only_static_members
-abstract final class Database {
+extension type const Database._(Object _) {
   /// The name of the database file, in the support folder of the app.
   static const String fileName = 'app.sqlite';
 
@@ -86,6 +85,16 @@ abstract final class Database {
   static DatabaseConnection? _openConnection;
   static Future<void>? _opening;
   static int _pendingOpens = 0;
+
+  /// The end of the last rotation asked for, so that each rotation starts
+  /// once the one before it ended: two rotations at once would share the
+  /// key stored aside, and one could delete the key of the other.
+  static Future<void> _rotation = Future<void>.value();
+
+  /// The key that encrypts the open file but that the key store refused to
+  /// keep, until a later rotation stores it: it is also the key stored
+  /// aside, which a new rotation must not replace before.
+  static DatabaseKey? _unsavedKey;
 
   /// Whether the database is open.
   ///
@@ -252,6 +261,7 @@ abstract final class Database {
     final connection = _connection;
     _opening = null;
     _keys = null;
+    _unsavedKey = null;
     if (connection == null) return;
     _connection = null;
     connection.close();
@@ -317,7 +327,7 @@ abstract final class Database {
     }
     _keys = keys;
     _connection = DatabaseConnection(database: opened, onRelease: _closeWhenUnused);
-    DatabaseInspector.register(() => _connection?.database);
+    databaseInspector.register(() => _connection?.database);
   }
 
   /// Rebuilds the file without its empty pages, and returns how many bytes
@@ -358,7 +368,9 @@ abstract final class Database {
   /// security policy sets. The data stays where it is; the open leases go
   /// on working. A rotation stopped half way, by a crash or a key store
   /// that fails, never loses the data: the new key is stored aside first,
-  /// and the next open uses whichever key reads the file.
+  /// and the next open uses whichever key reads the file. Rotations asked
+  /// for at the same time run one after the other, in the order they were
+  /// asked for.
   ///
   /// ```dart
   /// await Database.rotateKey(DatabaseKey.generate());
@@ -368,10 +380,20 @@ abstract final class Database {
   /// open, a [DatabaseBusyError] inside a transaction or while another
   /// connection, such as a background isolate, holds the file, and a
   /// [DatabaseKeyUnavailableError] when the key store refuses the key.
-  static Future<void> rotateKey(DatabaseKey key) async {
+  static Future<void> rotateKey(DatabaseKey key) {
+    final rotation = _rotation.then((_) => _rotate(key));
+    _rotation = rotation.catchError((_) {});
+    return rotation;
+  }
+
+  static Future<void> _rotate(DatabaseKey key) async {
     _openDatabase('rotateKey');
     final keys = _keys ?? const DatabaseKeyStore.secure();
     final next = keys.named(KeyName.nextDatabase);
+    if (_unsavedKey case final unsaved?) {
+      await _keep(() => keys.write(unsaved));
+      _unsavedKey = null;
+    }
     await _keep(() => next.write(key));
     final database = _openDatabase('rotateKey');
     final isWal = _isWal(database);
@@ -389,7 +411,9 @@ abstract final class Database {
     } finally {
       if (isWal) database.execute('PRAGMA journal_mode = WAL');
     }
+    _unsavedKey = key;
     await _keep(() => keys.write(key));
+    _unsavedKey = null;
     await _keep(next.delete);
   }
 
@@ -428,6 +452,7 @@ abstract final class Database {
     if (connection == null || _pendingOpens > 0 || !connection.isUnused) return;
     _connection = null;
     _opening = null;
+    _unsavedKey = null;
     TableChanges.closeOf(connection.database);
     connection.database.close();
   }

@@ -184,7 +184,7 @@ final class WriteStatements<
   String? _expiredCondition() {
     final expiry = _shape.expiry;
     if (expiry == null) return null;
-    final column = SqlIdentifier.quote(expiry.column);
+    final column = sqlIdentifier.quote(expiry.column);
     return '$column <= excluded.$column - ${expiry.lifetime.inMicroseconds}';
   }
 

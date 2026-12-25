@@ -31,19 +31,24 @@ import 'dart:math';
 
 import 'package:meta/meta.dart';
 
+/// The generator of the keys of the tables.
+@internal
+final KeyGenerator keyGenerator = KeyGenerator._();
+
 /// Gives the keys of `@PrimaryKey.uuid()` and `@PrimaryKey.ulid()`, from a
 /// secure random source.
 @internal
-// ignore: avoid_classes_with_only_static_members
-abstract final class KeyGenerator {
-  static final Random _random = Random.secure();
+final class KeyGenerator {
+  KeyGenerator._();
+
+  final Random _random = Random.secure();
   static const String _hex = '0123456789abcdef';
 
   /// The letters of the base 32 of Crockford, which a ULID writes.
   static const String _crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
   /// A random UUID version 4, in lowercase, with its dashes.
-  static String uuid() {
+  String uuid() {
     final bytes = [for (var index = 0; index < 16; index++) _random.nextInt(256)];
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -60,10 +65,10 @@ abstract final class KeyGenerator {
   }
 
   /// The millisecond of the last ULID given.
-  static int _lastTime = -1;
+  int _lastTime = -1;
 
   /// The 16 random digits of the last ULID given, in base 32.
-  static final List<int> _lastRandom = List<int>.filled(16, 0);
+  final List<int> _lastRandom = List<int>.filled(16, 0);
 
   /// A ULID: the milliseconds of [now] since the epoch on 10 characters,
   /// then 80 random bits on 16, so that the keys sort by their time.
@@ -71,7 +76,7 @@ abstract final class KeyGenerator {
   /// Two ULIDs of the same millisecond, or of a clock set back, still sort
   /// in the order they were given: the later one takes the time of the
   /// first and its random part plus one, as the monotonic ULIDs do.
-  static String ulid(DateTime now) {
+  String ulid(DateTime now) {
     var time = now.millisecondsSinceEpoch;
     if (time <= _lastTime) {
       time = _lastTime;
@@ -95,7 +100,7 @@ abstract final class KeyGenerator {
     return '$text';
   }
 
-  static void _fillRandom() {
+  void _fillRandom() {
     for (var index = 0; index < 16; index++) {
       _lastRandom[index] = _random.nextInt(32);
     }
@@ -103,7 +108,7 @@ abstract final class KeyGenerator {
 
   /// Adds one to [digits] in base 32, and returns whether it did not
   /// overflow.
-  static bool _increment(List<int> digits) {
+  bool _increment(List<int> digits) {
     for (var index = digits.length - 1; index >= 0; index--) {
       if (digits[index] < 31) {
         digits[index]++;

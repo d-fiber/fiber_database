@@ -44,7 +44,7 @@ final class RawRows {
   /// The rows [sql] selects in [owner], [arguments] bound to its `?` in
   /// order.
   factory RawRows.select({required ModuleDatabase owner, required String sql, required List<Object?> arguments}) {
-    final result = QueryLog.timed(
+    final result = queryLog.timed(
       sql: sql,
       run: () => owner.statements.select(sql: sql, parameters: arguments),
     );

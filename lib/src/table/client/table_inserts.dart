@@ -64,7 +64,7 @@ base mixin TableInserts<T extends Object, K extends Object, W extends Where<W>, 
         final statement = session.kept(sql);
         return shape.storedDraft(
           RowValues(
-            QueryLog.timed(
+            queryLog.timed(
               sql: sql,
               run: () => _inserted(statement: statement, values: values),
             ),

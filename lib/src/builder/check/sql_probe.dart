@@ -74,7 +74,7 @@ void _probeView({required Database database, required String module, required Vi
   final name = view.viewIn(module);
   final List<String> columns;
   try {
-    final create = 'CREATE VIEW ${SqlIdentifier.quote(name)} AS ${view.query}';
+    final create = 'CREATE VIEW ${sqlIdentifier.quote(name)} AS ${view.query}';
     final statements = database.prepareMultiple(create);
     try {
       if (statements.length != 1) {
@@ -90,7 +90,7 @@ void _probeView({required Database database, required String module, required Vi
         statement.close();
       }
     }
-    columns = database.select('SELECT * FROM ${SqlIdentifier.quote(name)} LIMIT 0').columnNames;
+    columns = database.select('SELECT * FROM ${sqlIdentifier.quote(name)} LIMIT 0').columnNames;
   } on SqliteException catch (error) {
     throw InvalidGenerationSourceError(
       'The query of the view ${view.className} does not compile on the '

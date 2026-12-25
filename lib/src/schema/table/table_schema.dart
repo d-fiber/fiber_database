@@ -116,9 +116,9 @@ final class TableSchema {
     final parts = [
       for (final column in columns)
         if (isComposite) column.definitionWithoutKey else column.definition,
-      if (isComposite) 'PRIMARY KEY (${keyColumns.map((column) => SqlIdentifier.quote(column.name)).join(', ')})',
+      if (isComposite) 'PRIMARY KEY (${keyColumns.map((column) => sqlIdentifier.quote(column.name)).join(', ')})',
     ];
-    return 'CREATE TABLE ${SqlIdentifier.quote(name)} (${parts.join(', ')}) '
+    return 'CREATE TABLE ${sqlIdentifier.quote(name)} (${parts.join(', ')}) '
         'STRICT${isWithoutRowId ? ', WITHOUT ROWID' : ''}';
   }
 
@@ -134,10 +134,10 @@ final class TableSchema {
   /// one; with [isRebuilding], the rows already stored are indexed too.
   List<String> searchCreateStatements({required bool isRebuilding}) {
     if (searchColumns.isEmpty) return const [];
-    final search = SqlIdentifier.quote(searchTable);
-    final table = SqlIdentifier.quote(name);
-    final quoted = searchColumns.map(SqlIdentifier.quote).join(', ');
-    String values(String row) => searchColumns.map((column) => '$row.${SqlIdentifier.quote(column)}').join(', ');
+    final search = sqlIdentifier.quote(searchTable);
+    final table = sqlIdentifier.quote(name);
+    final quoted = searchColumns.map(sqlIdentifier.quote).join(', ');
+    String values(String row) => searchColumns.map((column) => '$row.${sqlIdentifier.quote(column)}').join(', ');
     final insert = 'INSERT INTO $search (rowid, $quoted) VALUES (new.rowid, ${values('new')});';
     final delete =
         "INSERT INTO $search ($search, rowid, $quoted) VALUES ('delete', "
@@ -146,7 +146,7 @@ final class TableSchema {
         'CREATE VIRTUAL TABLE $search USING fts5($quoted, content=$table, '
         "content_rowid='rowid', tokenize='unicode61 remove_diacritics 2')";
     String trigger({required String event, required String body}) =>
-        'CREATE TRIGGER ${SqlIdentifier.quote('${searchTable}_$event')} AFTER '
+        'CREATE TRIGGER ${sqlIdentifier.quote('${searchTable}_$event')} AFTER '
         '${event.toUpperCase()} ON $table BEGIN $body END';
     return [
       create,
@@ -163,8 +163,8 @@ final class TableSchema {
       ? const []
       : [
           for (final event in const ['insert', 'delete', 'update'])
-            'DROP TRIGGER IF EXISTS ${SqlIdentifier.quote('${searchTable}_$event')}',
-          'DROP TABLE IF EXISTS ${SqlIdentifier.quote(searchTable)}',
+            'DROP TRIGGER IF EXISTS ${sqlIdentifier.quote('${searchTable}_$event')}',
+          'DROP TABLE IF EXISTS ${sqlIdentifier.quote(searchTable)}',
         ];
 
   /// The statements that copy the rows of [from], the version before of
@@ -180,17 +180,17 @@ final class TableSchema {
   /// this one keep pointing to the same keys.
   List<String> rebuildStatements({required TableSchema from, Map<String, String> fills = const {}}) {
     final copy = '_rebuild_$name';
-    final quotedCopy = SqlIdentifier.quote(copy);
-    final quoted = SqlIdentifier.quote(name);
+    final quotedCopy = sqlIdentifier.quote(copy);
+    final quoted = sqlIdentifier.quote(name);
     final shape = TableSchema(name: copy, columns: columns, isWithoutRowId: isWithoutRowId);
     final values = [
       for (final column in columns)
         if (from.column(column.name) != null)
-          SqlIdentifier.quote(column.name)
+          sqlIdentifier.quote(column.name)
         else
           fills[column.name] ?? column.defaultSql ?? 'NULL',
     ];
-    final names = columns.map((column) => SqlIdentifier.quote(column.name)).join(', ');
+    final names = columns.map((column) => sqlIdentifier.quote(column.name)).join(', ');
     final insert =
         'INSERT INTO $quotedCopy ($names) SELECT ${values.join(', ')} '
         'FROM $quoted';

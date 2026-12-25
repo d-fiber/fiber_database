@@ -54,7 +54,7 @@ final class QueryReader {
   const QueryReader();
 
   /// Whether [element] declares a `@SqlQuery` method.
-  static bool declaresQueries(ClassElement element) => element.methods.any(Checkers.sqlQuery.hasAnnotationOf);
+  static bool declaresQueries(ClassElement element) => element.methods.any(checkers.sqlQuery.hasAnnotationOf);
 
   /// The statements of [element].
   QueriesSpec read({required ClassElement element}) {
@@ -69,7 +69,7 @@ final class QueryReader {
     }
     final methods = <QueryMethodSpec>[];
     for (final method in element.methods) {
-      final annotation = Checkers.sqlQuery.firstAnnotationOf(method);
+      final annotation = checkers.sqlQuery.firstAnnotationOf(method);
       if (annotation == null) {
         if (!method.isAbstract || method.isStatic) continue;
         throw InvalidGenerationSourceError(

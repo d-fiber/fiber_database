@@ -216,8 +216,8 @@ void main() {
       writerOf(db: db, name: 'Hugo');
 
       // Act
-      final modules = DatabaseInspector.modules(db.database);
-      final rows = DatabaseInspector.rows(database: db.database, table: 'catalog_writers', offset: 0, limit: 10);
+      final modules = databaseInspector.modules(db.database);
+      final rows = databaseInspector.rows(database: db.database, table: 'catalog_writers', offset: 0, limit: 10);
 
       // Assert
       final catalog = (modules['modules']! as List<Object?>).cast<Map<String, Object?>>().singleWhere(
@@ -231,9 +231,9 @@ void main() {
       expect(rows['total'], 1);
       expect((rows['columns']! as List<Object?>).first, 'id');
       expect(jsonEncode(rows), contains('Hugo'));
-      expect(DatabaseInspector.modules(null)['open'], isFalse);
+      expect(databaseInspector.modules(null)['open'], isFalse);
       expect(
-        () => DatabaseInspector.rows(database: db.database, table: 'x; DROP', offset: 0, limit: 1),
+        () => databaseInspector.rows(database: db.database, table: 'x; DROP', offset: 0, limit: 1),
         throwsArgumentError,
       );
     });
@@ -241,17 +241,17 @@ void main() {
     test('the log keeps the statements of the typed tables with their '
         'timings once it is on, the newest first', () {
       // Arrange
-      QueryLog.clear();
-      QueryLog.isEnabled = true;
+      queryLog.clear();
+      queryLog.isEnabled = true;
       addTearDown(() {
-        QueryLog.isEnabled = false;
-        QueryLog.clear();
+        queryLog.isEnabled = false;
+        queryLog.clear();
       });
 
       // Act
       writerOf(db: db, name: 'Hugo');
       db.writers.all.get();
-      final queries = DatabaseInspector.queries();
+      final queries = databaseInspector.queries();
 
       // Assert
       final entries = (queries['queries']! as List<Object?>).cast<Map<String, Object?>>();

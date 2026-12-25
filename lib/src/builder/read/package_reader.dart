@@ -75,11 +75,11 @@ final class PackageReader {
       library.classes.any(
         (element) =>
             TableReader.table.hasAnnotationOf(element) ||
-            Checkers.view.hasAnnotationOf(element) ||
+            checkers.view.hasAnnotationOf(element) ||
             QueryReader.declaresQueries(element),
       ) ||
       library.topLevelFunctions.any(
-        (function) => Checkers.step.hasAnnotationOf(function) || Checkers.seed.hasAnnotationOf(function),
+        (function) => checkers.step.hasAnnotationOf(function) || checkers.seed.hasAnnotationOf(function),
       );
 
   /// The models and the steps declared in [libraries], in the order of the
@@ -121,7 +121,7 @@ final class PackageReader {
       for (final element in library.classes) {
         if (TableReader.table.hasAnnotationOf(element)) {
           models.add(const TableReader().read(element));
-        } else if (Checkers.view.hasAnnotationOf(element)) {
+        } else if (checkers.view.hasAnnotationOf(element)) {
           views.add(const ViewReader().read(element));
         }
         if (QueryReader.declaresQueries(element)) {
@@ -129,11 +129,11 @@ final class PackageReader {
         }
       }
       for (final function in library.topLevelFunctions) {
-        final annotation = Checkers.step.firstAnnotationOf(function);
+        final annotation = checkers.step.firstAnnotationOf(function);
         if (annotation != null) {
           _addStep(steps: steps, function: function, annotation: ConstantReader(annotation));
         }
-        if (Checkers.seed.hasAnnotationOf(function)) {
+        if (checkers.seed.hasAnnotationOf(function)) {
           seeds.add(function);
         }
       }
@@ -154,7 +154,7 @@ final class PackageReader {
 
   static SeedSpec _seed({required TopLevelFunctionElement function, required List<ModelSpec> models}) {
     final name = function.name ?? '';
-    final version = ConstantReader(Checkers.seed.firstAnnotationOf(function)).read('version').intValue;
+    final version = ConstantReader(checkers.seed.firstAnnotationOf(function)).read('version').intValue;
     Never refuse(String reason) =>
         throw InvalidGenerationSourceError('@Seed($version) on $name $reason.', element: function);
     if (!function.isPublic || function.formalParameters.isNotEmpty) {

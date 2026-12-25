@@ -39,6 +39,10 @@ import 'package:sqlite3/common.dart';
 /// The app database, or `null` while it is closed.
 typedef DatabaseOf = CommonDatabase? Function();
 
+/// The inspector of the app database.
+@internal
+final DatabaseInspector databaseInspector = DatabaseInspector._();
+
 /// The data the DevTools extension of `database` shows, available in debug
 /// mode only:
 ///
@@ -50,9 +54,10 @@ typedef DatabaseOf = CommonDatabase? Function();
 ///   with their timings, turned on with `enable=true` and emptied with
 ///   `clear=true`.
 @internal
-// ignore: avoid_classes_with_only_static_members
-abstract final class DatabaseInspector {
-  static bool _isRegistered = false;
+final class DatabaseInspector {
+  DatabaseInspector._();
+
+  bool _isRegistered = false;
 
   /// The prefix of the names of the service extensions.
   static const String prefix = 'ext.database';
@@ -61,7 +66,7 @@ abstract final class DatabaseInspector {
   static const int maxPage = 500;
 
   /// Makes the database of [databaseOf] visible to DevTools, in debug mode.
-  static void register(DatabaseOf databaseOf) {
+  void register(DatabaseOf databaseOf) {
     if (!kDebugMode || _isRegistered) return;
     _isRegistered = true;
     developer.registerExtension('$prefix.modules', (method, parameters) async => _answer(() => modules(databaseOf())));
@@ -80,17 +85,17 @@ abstract final class DatabaseInspector {
       '$prefix.queries',
       (method, parameters) async => _answer(() {
         if (parameters['enable'] case final enable?) {
-          QueryLog.isEnabled = enable == 'true';
+          queryLog.isEnabled = enable == 'true';
         }
         if (parameters['clear'] == 'true') {
-          QueryLog.clear();
+          queryLog.clear();
         }
         return queries();
       }),
     );
   }
 
-  static developer.ServiceExtensionResponse _answer(Map<String, Object?> Function() read) {
+  developer.ServiceExtensionResponse _answer(Map<String, Object?> Function() read) {
     try {
       return developer.ServiceExtensionResponse.result(jsonEncode(read()));
     } on Object catch (error) {
@@ -99,7 +104,7 @@ abstract final class DatabaseInspector {
   }
 
   /// The modules of [database], each with its version and its tables.
-  static Map<String, Object?> modules(CommonDatabase? database) {
+  Map<String, Object?> modules(CommonDatabase? database) {
     if (database == null) return {'open': false, 'modules': const <Object>[]};
     final tables = [
       for (final row in database.select(
@@ -125,12 +130,12 @@ abstract final class DatabaseInspector {
     };
   }
 
-  static int _count({required CommonDatabase database, required String table}) =>
-      database.select('SELECT count(*) AS n FROM ${SqlIdentifier.quote(table)}').single['n']! as int;
+  int _count({required CommonDatabase database, required String table}) =>
+      database.select('SELECT count(*) AS n FROM ${sqlIdentifier.quote(table)}').single['n']! as int;
 
   /// Up to [limit] rows of [table] from [offset], as JSON; bytes show as
   /// their length and first bytes.
-  static Map<String, Object?> rows({
+  Map<String, Object?> rows({
     required CommonDatabase? database,
     required String table,
     required int offset,
@@ -142,10 +147,10 @@ abstract final class DatabaseInspector {
       'name = ?',
       [table],
     );
-    if (exists.isEmpty || !SqlIdentifier.isValid(table)) {
+    if (exists.isEmpty || !sqlIdentifier.isValid(table)) {
       throw ArgumentError.value(table, 'table', 'is no table');
     }
-    final result = database.select('SELECT * FROM ${SqlIdentifier.quote(table)} LIMIT ? OFFSET ?', [
+    final result = database.select('SELECT * FROM ${sqlIdentifier.quote(table)} LIMIT ? OFFSET ?', [
       limit.clamp(1, maxPage),
       if (offset < 0) 0 else offset,
     ]);
@@ -161,7 +166,7 @@ abstract final class DatabaseInspector {
     };
   }
 
-  static Object? _json(Object? value) => switch (value) {
+  Object? _json(Object? value) => switch (value) {
     final Uint8List bytes =>
       '<${bytes.length} bytes: ${[for (final byte in bytes.take(16)) byte.toRadixString(16).padLeft(2, '0')].join()}>',
     final double number when !number.isFinite => '$number',
@@ -169,8 +174,8 @@ abstract final class DatabaseInspector {
   };
 
   /// The statements the typed tables ran last, the newest first.
-  static Map<String, Object?> queries() => {
-    'enabled': QueryLog.isEnabled,
-    'queries': [for (final entry in QueryLog.entries.reversed) entry.toJson()],
+  Map<String, Object?> queries() => {
+    'enabled': queryLog.isEnabled,
+    'queries': [for (final entry in queryLog.entries.reversed) entry.toJson()],
   };
 }

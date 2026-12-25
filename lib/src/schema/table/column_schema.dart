@@ -90,7 +90,7 @@ final class ColumnSchema {
   String get definitionWithoutKey => _definition(isWithKey: false);
 
   String _definition({required bool isWithKey}) {
-    final parts = [SqlIdentifier.quote(name), sqlType.sql];
+    final parts = [sqlIdentifier.quote(name), sqlType.sql];
     if (isWithKey && isPrimary && isAutoIncrement) {
       parts.add('PRIMARY KEY AUTOINCREMENT');
     } else {

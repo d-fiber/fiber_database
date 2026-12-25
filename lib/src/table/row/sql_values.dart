@@ -34,8 +34,7 @@
 /// time zone, and a `Duration` as microseconds. A `bool` is kept as 0 or 1
 /// and an enum as the name of its value, which survives a reordering of the
 /// enum.
-// ignore: avoid_classes_with_only_static_members
-abstract final class SqlValues {
+extension type const SqlValues._(Object _) {
   /// [isTrue] as 0 or 1.
   static int boolean(bool isTrue) => isTrue ? 1 : 0;
 

@@ -1,3 +1,10 @@
+## 1.2.3
+
+* `Database.rotateKey` runs the rotations asked for at the same time one after the other. Two rotations at once shared the key stored aside, so that one could delete the key of the other: a crash, or a key store that failed, before the second stored its key left the file without a key, and the next open moved it aside and started empty. A rotation after one that could not store its key now stores that key first.
+* `importJson` reads back the rows it wrote before it keeps them, and refuses a backup with a value the tables cannot read, such as the name or the index of a value the enum does not have, with `TransferProblem.constraint`. Such a backup used to be accepted, and every read of the table threw after.
+* `isIn` of more than 100 texts finds the rows of a text that holds a lone surrogate, as `isIn` of fewer values does.
+* `startsWith`, `endsWith` and `containsIgnoringCase` match texts that hold the NUL character as Dart does: they used to stop at the NUL, so that `containsIgnoringCase` could keep rows that did not hold the text. `like` never matches a text that holds the NUL character, and throws an `ArgumentError` for a pattern that holds one.
+
 ## 1.2.2
 
 * A connection waits for the lock of another one from its first statement. The setup of the file used to run before the wait was set, so opening the database while another connection wrote to it, such as a job woken by the system while the app writes, failed at once with `database is locked`.

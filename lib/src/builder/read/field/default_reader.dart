@@ -67,7 +67,7 @@ final class DefaultReader {
   /// on a key, a `@Default.now()` on another type than a `DateTime`, or a
   /// default the builder cannot store for a converted field.
   FieldDefaults read({required FieldType type, required bool isKey}) {
-    final annotation = Checkers.defaultValue.firstAnnotationOf(field);
+    final annotation = checkers.defaultValue.firstAnnotationOf(field);
     final ownDefault = parameter.hasDefaultValue ? parameter.computeConstantValue() : null;
     final isOwnDefaultSet = ownDefault != null && !ownDefault.isNull;
     final stored = annotation?.getField('stored');

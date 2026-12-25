@@ -37,8 +37,13 @@ import 'package:fiber_database/src/database/open/in_memory_database.dart'
 import 'package:fiber_database/src/error/database_setup_error.dart';
 import 'package:fiber_database/src/table/change/table_changes.dart';
 import 'package:fiber_database/src/table/change/transaction.dart';
+import 'package:fiber_database/src/table/read/placed_tree.dart';
+import 'package:fiber_database/src/table/read/row_loader.dart';
+import 'package:fiber_database/src/table/read/table_tree.dart';
+import 'package:fiber_database/src/table/row/row_values.dart';
 import 'package:fiber_database/src/table/shape/node_shape.dart';
 import 'package:fiber_database/src/table/shape/table_shape.dart';
+import 'package:fiber_database/src/table/sql/sql_statement.dart';
 import 'package:fiber_database/src/table/sql/statement_cache.dart';
 import 'package:fiber_database/src/table/transfer/module_export.dart';
 import 'package:fiber_database/src/table/transfer/table_transfer.dart';
@@ -124,8 +129,9 @@ abstract base class ModuleDatabase {
   /// how many rows it wrote, or why it refused them.
   ///
   /// A backup of another module or of another version, a table or a column
-  /// the module does not have, or a row that breaks a rule of its table is
-  /// refused, and a refused import changes nothing.
+  /// the module does not have, a row that breaks a rule of its table, or a
+  /// value the tables cannot read back, such as the name of a value its
+  /// enum does not have, is refused, and a refused import changes nothing.
   TransferResult importJson(ModuleExport data) {
     final module = '${lease.module.name}';
     if (data.module != module) {
@@ -159,11 +165,32 @@ abstract base class ModuleDatabase {
         for (final shape in tableShapes)
           if (shape case TableShape(:final rules) when rules.isNotEmpty) shape.name: rules,
       },
+      readBack: () => tableShapes.forEach(_readEvery),
     );
     if (result is Transferred) {
       TableChanges.of(database).touched(known);
     }
     return result;
+  }
+
+  /// Reads every row of [shape], those of a soft delete and the expired
+  /// ones included, as a query reads them, so that a value it cannot read
+  /// throws.
+  void _readEvery(NodeShape<Object> shape) {
+    final tree = TableTree.of(shape: shape, alias: 't0');
+    final statement = SqlStatement()..write('SELECT ');
+    tree.writeColumns(statement);
+    statement.write(' FROM ');
+    tree.writeFrom(statement);
+    final loader = RowLoader(statements: statements, skipped: const {});
+    final rows = loader.select(statement);
+    final loaded = loader.load(
+      rows: rows,
+      trees: [PlacedTree(tree: tree, base: 0)],
+    );
+    for (final row in rows) {
+      shape.read(RowValues(row), 0, loaded);
+    }
   }
 
   /// Closes these tables: they throw a [DatabaseLeaseReleasedError] after,

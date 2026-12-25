@@ -177,7 +177,7 @@ final class FieldReader {
     }
 
     final type = field.type;
-    if (Checkers.convert.hasAnnotationOf(field) || _values.isValue(type)) {
+    if (checkers.convert.hasAnnotationOf(field) || _values.isValue(type)) {
       return ValueFieldReader(
         field: field,
         className: className,
@@ -195,7 +195,7 @@ final class FieldReader {
         isKey: isKey,
       ).readRef();
     }
-    if (type is InterfaceType && Checkers.ref.isExactlyType(type)) {
+    if (type is InterfaceType && checkers.ref.isExactlyType(type)) {
       refuse(
         'is a Ref of ${type.typeArguments.single.getDisplayString()}, which '
         'is no @Table class: a Ref names a @Table model of the package',
@@ -238,7 +238,7 @@ final class FieldReader {
     final className = embedded.name ?? '';
     field.refuseAnnotations(
       refuse: refuse,
-      refused: [...Checkers.valueOnly, Checkers.references, Checkers.unique, Checkers.renamedFrom],
+      refused: [...checkers.valueOnly, checkers.references, checkers.unique, checkers.renamedFrom],
       what: 'an embedded $className, whose own fields take these annotations',
     );
     if (field.type.nullabilitySuffix == NullabilitySuffix.question) {
@@ -279,7 +279,7 @@ final class FieldReader {
       );
     }
     final column = field.columnName;
-    if (!SqlIdentifier.isValid(column)) {
+    if (!sqlIdentifier.isValid(column)) {
       refuse(
         "has the column name '$column', which is not lowercase letters, "
         'digits and underscores',
@@ -310,13 +310,13 @@ final class FieldReader {
 
   /// The `@Table` class [type] names, or `null`.
   static ClassElement? _tableClassOf(DartType type) => switch (type) {
-    InterfaceType(element: final ClassElement element) when Checkers.table.hasAnnotationOf(element) => element,
+    InterfaceType(element: final ClassElement element) when checkers.table.hasAnnotationOf(element) => element,
     _ => null,
   };
 
   /// The `@Table` class a `Ref` of [type] names, or `null`.
   static ClassElement? _refTargetOf(DartType type) {
-    if (type is! InterfaceType || !Checkers.ref.isExactlyType(type)) {
+    if (type is! InterfaceType || !checkers.ref.isExactlyType(type)) {
       return null;
     }
     return _tableClassOf(type.typeArguments.single);

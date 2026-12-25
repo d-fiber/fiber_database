@@ -31,8 +31,7 @@ import 'dart:typed_data';
 
 /// The equality of the values of a model the generated `==` compares
 /// beyond `==`: the bytes of a `Uint8List` and the items of a list.
-// ignore: avoid_classes_with_only_static_members
-abstract final class ValueEquality {
+extension type const ValueEquality._(Object _) {
   /// Whether [a] and [b] hold the same bytes, or are both null: a
   /// `Uint8List`, or an extension type over one.
   static bool bytes({required Object? a, required Object? b}) {

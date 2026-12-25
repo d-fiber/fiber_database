@@ -39,7 +39,7 @@ import 'package:source_gen/source_gen.dart';
 extension AnnotatedFieldExtension on FieldElement {
   /// The column of this field: its `@ColumnName`, else its name in
   /// snake_case.
-  String get columnName => switch (Checkers.columnName.firstAnnotationOf(this)) {
+  String get columnName => switch (checkers.columnName.firstAnnotationOf(this)) {
     final annotation? => ConstantReader(annotation).read('name').stringValue,
     null => snakeCase(name ?? ''),
   };
@@ -49,10 +49,10 @@ extension AnnotatedFieldExtension on FieldElement {
   ///
   /// Stops the build through [refuse] when the old name is no SQL name.
   String? renamedColumn(FieldRefusal refuse) {
-    final annotation = Checkers.renamedFrom.firstAnnotationOf(this);
+    final annotation = checkers.renamedFrom.firstAnnotationOf(this);
     if (annotation == null) return null;
     final name = snakeCase(ConstantReader(annotation).read('name').stringValue);
-    if (!SqlIdentifier.isValid(name)) {
+    if (!sqlIdentifier.isValid(name)) {
       refuse(
         "is @RenamedFrom('$name'), which is not lowercase letters, digits "
         'and underscores once in snake_case',

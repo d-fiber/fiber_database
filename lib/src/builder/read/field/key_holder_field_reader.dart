@@ -86,7 +86,7 @@ final class KeyHolderFieldReader {
       column: _column(),
       target: _targetName,
       isNullable: _isNullable,
-      isUnique: Checkers.unique.hasAnnotationOf(field),
+      isUnique: checkers.unique.hasAnnotationOf(field),
       isPrimary: isKey,
       onDelete: _onDelete(),
       renamedFrom: field.renamedColumn(refuse),
@@ -97,7 +97,7 @@ final class KeyHolderFieldReader {
   RefField readRef() {
     _refuseValueAnnotations('a Ref, kept as the key of a $_targetName in a column always indexed');
     _refuseDefault(what: 'a Ref', given: 'the Ref');
-    final isUnique = Checkers.unique.hasAnnotationOf(field);
+    final isUnique = checkers.unique.hasAnnotationOf(field);
     return RefField(
       name: _name,
       isRequired: parameter.isRequired,
@@ -113,7 +113,7 @@ final class KeyHolderFieldReader {
   }
 
   void _refuseValueAnnotations(String what) =>
-      field.refuseAnnotations(refuse: refuse, refused: Checkers.valueOnly, what: what);
+      field.refuseAnnotations(refuse: refuse, refused: checkers.valueOnly, what: what);
 
   /// Refuses a default other than null for the field, [what], which the
   /// model gives as [given].
@@ -128,8 +128,8 @@ final class KeyHolderFieldReader {
 
   /// The column of the key, `<field>_id` unless a `@ColumnName` names it.
   String _column() {
-    final column = Checkers.columnName.firstAnnotationOf(field) == null ? '${snakeCase(_name)}_id' : field.columnName;
-    if (!SqlIdentifier.isValid(column)) {
+    final column = checkers.columnName.firstAnnotationOf(field) == null ? '${snakeCase(_name)}_id' : field.columnName;
+    if (!sqlIdentifier.isValid(column)) {
       refuse(
         "has the column name '$column', which is not lowercase letters, "
         'digits and underscores',
@@ -141,7 +141,7 @@ final class KeyHolderFieldReader {
   /// What deleting the row the field refers to does, from its
   /// `@References`, or `null` without one.
   OnChange? _onDelete() {
-    final annotation = Checkers.references.firstAnnotationOf(field);
+    final annotation = checkers.references.firstAnnotationOf(field);
     if (annotation == null) return null;
     final reader = ConstantReader(annotation);
     if (!reader.read('table').isNull) {

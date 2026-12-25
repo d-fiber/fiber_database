@@ -54,7 +54,7 @@ final class SqlStatement {
   void write(String sql) => _text.write(sql);
 
   /// Adds the name [name] between double quotes.
-  void writeIdentifier(String name) => _text.write(SqlIdentifier.quote(name));
+  void writeIdentifier(String name) => _text.write(sqlIdentifier.quote(name));
 
   /// Adds [column], qualified by the alias of its table:
   /// `"t0"."title"`.

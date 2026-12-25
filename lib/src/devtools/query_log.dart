@@ -32,26 +32,31 @@ import 'dart:collection';
 import 'package:fiber_database/src/devtools/logged_query.dart';
 import 'package:flutter/foundation.dart';
 
+/// The log of the statements of the app.
+@internal
+final QueryLog queryLog = QueryLog._();
+
 /// The last statements the typed tables ran, with their timings, kept in
 /// debug mode once DevTools turns it on.
 @internal
-// ignore: avoid_classes_with_only_static_members
-abstract final class QueryLog {
+final class QueryLog {
+  QueryLog._();
+
   /// How many statements are kept, the oldest dropped first.
   static const int capacity = 200;
-  static final ListQueue<LoggedQuery> _entries = ListQueue();
+  final ListQueue<LoggedQuery> _entries = ListQueue();
 
   /// Whether the statements are timed and kept, turned on by DevTools.
-  static bool isEnabled = false;
+  bool isEnabled = false;
 
   /// The statements kept, the oldest first.
-  static List<LoggedQuery> get entries => List.unmodifiable(_entries);
+  List<LoggedQuery> get entries => List.unmodifiable(_entries);
 
   /// Forgets the statements kept.
-  static void clear() => _entries.clear();
+  void clear() => _entries.clear();
 
   /// Runs [run], the statement [sql], timing it when the log is on.
-  static R timed<R>({required String sql, required R Function() run}) {
+  R timed<R>({required String sql, required R Function() run}) {
     if (!kDebugMode || !isEnabled) return run();
     final watch = Stopwatch()..start();
     try {

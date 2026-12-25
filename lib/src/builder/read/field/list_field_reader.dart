@@ -48,7 +48,7 @@ ListField readListField({
 }) {
   field.refuseAnnotations(
     refuse: refuse,
-    refused: [...Checkers.valueOnly, Checkers.references, Checkers.unique, Checkers.columnName, Checkers.renamedFrom],
+    refused: [...checkers.valueOnly, checkers.references, checkers.unique, checkers.columnName, checkers.renamedFrom],
     what: 'a list, kept in a table of its own',
   );
   if (field.type.nullabilitySuffix == NullabilitySuffix.question) {
