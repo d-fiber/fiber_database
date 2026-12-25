@@ -312,8 +312,8 @@ void main() {
     addTearDown(database.close);
 
     // Act
-    final closed = DatabaseInspector.rows(database: null, table: 'numbers', offset: 0, limit: 10);
-    final open = DatabaseInspector.rows(database: database, table: 'numbers', offset: 0, limit: 10);
+    final closed = databaseInspector.rows(database: null, table: 'numbers', offset: 0, limit: 10);
+    final open = databaseInspector.rows(database: database, table: 'numbers', offset: 0, limit: 10);
 
     // Assert
     expect(closed, {'open': false});

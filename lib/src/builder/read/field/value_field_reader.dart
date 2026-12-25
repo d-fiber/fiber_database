@@ -77,19 +77,19 @@ final class ValueFieldReader {
   /// [isComposite], inside an embedded class when [isEmbedded].
   ValueField read({required bool isKey, required bool isComposite, required bool isEmbedded}) {
     final type = _type();
-    final primary = Checkers.primaryKey.firstAnnotationOf(field);
-    final references = Checkers.references.firstAnnotationOf(field);
+    final primary = checkers.primaryKey.firstAnnotationOf(field);
+    final references = checkers.references.firstAnnotationOf(field);
     if (isEmbedded) {
       field.refuseAnnotations(
         refuse: refuse,
         refused: [
-          Checkers.primaryKey,
-          Checkers.references,
-          Checkers.createdAt,
-          Checkers.updatedAt,
-          Checkers.version,
-          Checkers.searchable,
-          Checkers.renamedFrom,
+          checkers.primaryKey,
+          checkers.references,
+          checkers.createdAt,
+          checkers.updatedAt,
+          checkers.version,
+          checkers.searchable,
+          checkers.renamedFrom,
         ],
         what:
             'in the embedded class $className, whose fields hold values '
@@ -102,7 +102,7 @@ final class ValueFieldReader {
       null => KeyGeneration.app,
     };
     final column = field.columnName;
-    if (!SqlIdentifier.isValid(column)) {
+    if (!sqlIdentifier.isValid(column)) {
       refuse(
         "has the column name '$column', which is not lowercase letters, "
         'digits and underscores',
@@ -116,8 +116,8 @@ final class ValueFieldReader {
         'choose another OnChange',
       );
     }
-    final isUnique = Checkers.unique.hasAnnotationOf(field);
-    final isIndexed = Checkers.indexedAnnotation.hasAnnotationOf(field);
+    final isUnique = checkers.unique.hasAnnotationOf(field);
+    final isIndexed = checkers.indexedAnnotation.hasAnnotationOf(field);
     if (isUnique && isIndexed) {
       refuse(
         'is unique, so already indexed by its unique index: remove its '
@@ -157,14 +157,14 @@ final class ValueFieldReader {
 
   FieldType _type() {
     final type = field.type;
-    final convert = Checkers.convert.firstAnnotationOf(field);
+    final convert = checkers.convert.firstAnnotationOf(field);
     if (convert != null) return _convertedType(type: type, annotation: convert);
     final read = _values.read(
       type: type,
       notStorable: unsupportedTypeReason(className: className, type: type),
       refuse: refuse,
     );
-    final enumAs = Checkers.enumAs.firstAnnotationOf(field);
+    final enumAs = checkers.enumAs.firstAnnotationOf(field);
     if (enumAs == null) return read;
     if (read.kind != ValueKind.enumeration) {
       refuse(
@@ -207,7 +207,7 @@ final class ValueFieldReader {
       );
     }
     final supertype = converterType.allSupertypes.firstWhere(
-      Checkers.converter.isExactlyType,
+      checkers.converter.isExactlyType,
       orElse: () => refuse('has a @Convert whose $name is no ColumnConverter'),
     );
     final [dartType, storedType] = supertype.typeArguments;
@@ -266,8 +266,8 @@ final class ValueFieldReader {
   }
 
   Stamp? _stamp(FieldType type) {
-    final isCreated = Checkers.createdAt.hasAnnotationOf(field);
-    final isUpdatedAt = Checkers.updatedAt.hasAnnotationOf(field);
+    final isCreated = checkers.createdAt.hasAnnotationOf(field);
+    final isUpdatedAt = checkers.updatedAt.hasAnnotationOf(field);
     if (isCreated && isUpdatedAt) {
       refuse(
         'is both @CreatedAt() and @UpdatedAt(): keep one, and give the other '
@@ -286,7 +286,7 @@ final class ValueFieldReader {
   }
 
   bool _isVersion({required FieldType type, required bool isKey}) {
-    if (!Checkers.version.hasAnnotationOf(field)) return false;
+    if (!checkers.version.hasAnnotationOf(field)) return false;
     if (isKey ||
         type.kind != ValueKind.integer ||
         type.isNullable ||
@@ -302,7 +302,7 @@ final class ValueFieldReader {
   }
 
   bool _isSearchable(FieldType type) {
-    if (!Checkers.searchable.hasAnnotationOf(field)) return false;
+    if (!checkers.searchable.hasAnnotationOf(field)) return false;
     if (type.kind != ValueKind.text || type.converter != null) {
       refuse(
         'is @Searchable() but a ${type.declaration}: the full-text search '
@@ -322,7 +322,7 @@ final class ValueFieldReader {
     }
     final type = table.typeValue;
     final element = type.element;
-    if (element is! ClassElement || !Checkers.table.hasAnnotationOf(element)) {
+    if (element is! ClassElement || !checkers.table.hasAnnotationOf(element)) {
       refuse(
         'refers to ${type.getDisplayString()}, which is no @Table class: '
         '@References(table: ...) names the model of another table of the '

@@ -29,76 +29,80 @@
 
 import 'package:source_gen/source_gen.dart';
 
+/// The annotations the builder reads.
+final Checkers checkers = Checkers._();
+
 /// The annotations of `database` the builder reads, found by name so
 /// that the builder does not load the package it reads.
-// ignore: avoid_classes_with_only_static_members
-abstract final class Checkers {
+final class Checkers {
+  Checkers._();
+
   /// `@Table`.
-  static final TypeChecker table = _named('Table');
+  final TypeChecker table = _named('Table');
 
   /// `@DatabaseView`.
-  static final TypeChecker view = _named('DatabaseView');
+  final TypeChecker view = _named('DatabaseView');
 
   /// `@SqlQuery`.
-  static final TypeChecker sqlQuery = _named('SqlQuery');
+  final TypeChecker sqlQuery = _named('SqlQuery');
 
   /// `@MigrationStep`.
-  static final TypeChecker step = _named('MigrationStep');
+  final TypeChecker step = _named('MigrationStep');
 
   /// `@Seed`.
-  static final TypeChecker seed = _named('Seed');
+  final TypeChecker seed = _named('Seed');
 
   /// `@ColumnName`.
-  static final TypeChecker columnName = _named('ColumnName');
+  final TypeChecker columnName = _named('ColumnName');
 
   /// `@PrimaryKey`.
-  static final TypeChecker primaryKey = _named('PrimaryKey');
+  final TypeChecker primaryKey = _named('PrimaryKey');
 
   /// `@Unique`.
-  static final TypeChecker unique = _named('Unique');
+  final TypeChecker unique = _named('Unique');
 
   /// `@Indexed`.
-  static final TypeChecker indexedAnnotation = _named('Indexed');
+  final TypeChecker indexedAnnotation = _named('Indexed');
 
   /// `@References`.
-  static final TypeChecker references = _named('References');
+  final TypeChecker references = _named('References');
 
   /// `@Default`.
-  static final TypeChecker defaultValue = _named('Default');
+  final TypeChecker defaultValue = _named('Default');
 
   /// `@CreatedAt`.
-  static final TypeChecker createdAt = _named('CreatedAt');
+  final TypeChecker createdAt = _named('CreatedAt');
 
   /// `@UpdatedAt`.
-  static final TypeChecker updatedAt = _named('UpdatedAt');
+  final TypeChecker updatedAt = _named('UpdatedAt');
 
   /// `@Version`.
-  static final TypeChecker version = _named('Version');
+  final TypeChecker version = _named('Version');
 
   /// `@EnumAs`.
-  static final TypeChecker enumAs = _named('EnumAs');
+  final TypeChecker enumAs = _named('EnumAs');
 
   /// `@Convert`.
-  static final TypeChecker convert = _named('Convert');
+  final TypeChecker convert = _named('Convert');
 
   /// `ColumnConverter`.
-  static final TypeChecker converter = _named('ColumnConverter');
+  final TypeChecker converter = _named('ColumnConverter');
 
   /// The rules `@TextLength`, `@Range` and `@Matches`.
-  static final TypeChecker rule = _named('ValueRule');
+  final TypeChecker rule = _named('ValueRule');
 
   /// `@Searchable`.
-  static final TypeChecker searchable = _named('Searchable');
+  final TypeChecker searchable = _named('Searchable');
 
   /// `@RenamedFrom`.
-  static final TypeChecker renamedFrom = _named('RenamedFrom');
+  final TypeChecker renamedFrom = _named('RenamedFrom');
 
   /// `Ref`.
-  static final TypeChecker ref = _named('Ref');
+  final TypeChecker ref = _named('Ref');
 
   /// The annotations only a value field takes, refused on a related row, a
   /// `Ref`, a list and an embedded object.
-  static final List<TypeChecker> valueOnly = [
+  late final List<TypeChecker> valueOnly = [
     primaryKey,
     indexedAnnotation,
     defaultValue,

@@ -126,7 +126,7 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
     final table = shape.name;
     var deleted = 0;
     while (true) {
-      final identity = shape.rowColumns.map(SqlIdentifier.quote).join(', ');
+      final identity = shape.rowColumns.map(sqlIdentifier.quote).join(', ');
       final statement = SqlStatement()
         ..write('DELETE FROM ')
         ..writeIdentifier(table)
@@ -180,7 +180,7 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
     void Function(List<List<Object?>> rows)? raw,
   }) {
     final loader = RowLoader(statements: owner.statements, skipped: skipped);
-    final rows = QueryLog.timed(sql: statement.text, run: () => loader.select(statement));
+    final rows = queryLog.timed(sql: statement.text, run: () => loader.select(statement));
     raw?.call(rows);
     final loaded = loader.load(
       rows: rows,
@@ -190,13 +190,13 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
   }
 
   /// The single value of the single row [statement] selects.
-  Object? readValue(SqlStatement statement) => QueryLog.timed(
+  Object? readValue(SqlStatement statement) => queryLog.timed(
     sql: statement.text,
     run: () => owner.statements.select(sql: statement.text, parameters: statement.parameters).rows.single.single,
   );
 
   @override
-  List<List<Object?>> readRows(SqlStatement statement) => QueryLog.timed(
+  List<List<Object?>> readRows(SqlStatement statement) => queryLog.timed(
     sql: statement.text,
     run: () => owner.statements.select(sql: statement.text, parameters: statement.parameters).rows,
   );
@@ -216,7 +216,7 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
       _execute(statement: kept(sql), sql: sql, parameters: parameters);
 
   int _execute({required CommonPreparedStatement statement, required String sql, required List<Object?> parameters}) =>
-      QueryLog.timed(
+      queryLog.timed(
         sql: sql,
         run: () {
           statement.execute(parameters);
@@ -251,7 +251,7 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
   /// The rows the statement [sql], kept while the lease is held, returns
   /// with [parameters].
   List<List<Object?>> selectKept({required String sql, required List<Object?> parameters}) =>
-      QueryLog.timed(sql: sql, run: () => kept(sql).select(parameters).rows);
+      queryLog.timed(sql: sql, run: () => kept(sql).select(parameters).rows);
 
   /// What [write] returns, or the rule of the table it broke.
   ///

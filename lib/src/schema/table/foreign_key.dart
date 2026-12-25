@@ -52,8 +52,8 @@ final class ForeignKey {
 
   /// This reference as the clause of a column.
   String get sql =>
-      'REFERENCES ${SqlIdentifier.quote(table)} '
-      '(${SqlIdentifier.quote(column)})${onDelete.clause('DELETE')}';
+      'REFERENCES ${sqlIdentifier.quote(table)} '
+      '(${sqlIdentifier.quote(column)})${onDelete.clause('DELETE')}';
 
   @override
   bool operator ==(Object other) =>

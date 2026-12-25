@@ -31,22 +31,27 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
+/// The guard of the streams of the app.
+@internal
+final FollowLoopGuard followLoopGuard = FollowLoopGuard._();
+
 /// In a debug build, stops a listener of a stream that writes to the
 /// tables it follows at each value: each write makes the stream read and
 /// emit again, so the app spins without ever going idle.
 ///
 /// A release build does not use it.
 @internal
-// ignore: avoid_classes_with_only_static_members
-abstract final class FollowLoopGuard {
+final class FollowLoopGuard {
+  FollowLoopGuard._();
+
   /// How many values in a row may each lead to a write to the tables of
   /// their stream before the guard stops the loop.
   static const int limit = 100;
-  static _Delivery? _current;
+  _Delivery? _current;
 
   /// [stream], whose listener is called synchronously, counting the writes
   /// it makes to [tables].
-  static Stream<T> wrap<T>({required Stream<T> stream, required Set<String> tables}) => Stream<T>.multi((listener) {
+  Stream<T> wrap<T>({required Stream<T> stream, required Set<String> tables}) => Stream<T>.multi((listener) {
     final delivery = _Delivery(tables);
     final subscription = stream.listen(
       (value) {
@@ -72,7 +77,7 @@ abstract final class FollowLoopGuard {
   /// Counts a write to [tables] made by the listener being called, and
   /// throws once it wrote back [limit] times in a row without the event
   /// loop going idle.
-  static void touched(Iterable<String> tables) {
+  void touched(Iterable<String> tables) {
     final delivery = _current;
     if (delivery == null || delivery.isWrittenBack) return;
     final written = tables.where(delivery.tables.contains);

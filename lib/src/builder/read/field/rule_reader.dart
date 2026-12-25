@@ -42,7 +42,7 @@ import 'package:fiber_database/src/schema/sql/value_kind.dart';
 /// Stops the build through [refuse] when a rule cannot hold for any value,
 /// or does not check a value of [type].
 List<String> readRules({required FieldElement field, required FieldType type, required FieldRefusal refuse}) => [
-  for (final annotation in Checkers.rule.annotationsOf(field))
+  for (final annotation in checkers.rule.annotationsOf(field))
     _ruleCodeOf(annotation: annotation, type: type, refuse: refuse),
 ];
 

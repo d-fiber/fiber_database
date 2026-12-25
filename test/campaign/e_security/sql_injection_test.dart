@@ -416,12 +416,12 @@ void main() {
       const names = ['a"b', 'a b', 'A', 'a;b', 'a--', 'é', '', '1a', 'a\u0000'];
 
       // Act
-      final valid = names.where(SqlIdentifier.isValid);
+      final valid = names.where(sqlIdentifier.isValid);
 
       // Assert
       expect(valid, isEmpty);
       for (final name in names) {
-        expect(() => SqlIdentifier.quote(name), throwsFormatException);
+        expect(() => sqlIdentifier.quote(name), throwsFormatException);
       }
     });
 
@@ -432,7 +432,7 @@ void main() {
       // Act
       Object? error;
       try {
-        DatabaseInspector.rows(
+        databaseInspector.rows(
           database: db.lease.database,
           table: 'notes_folders"; DROP TABLE notes_notes; --',
           offset: 0,

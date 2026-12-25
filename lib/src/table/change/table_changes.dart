@@ -103,7 +103,7 @@ final class TableChanges {
   /// transaction.
   void touched(Iterable<String> tables) {
     assert(() {
-      FollowLoopGuard.touched(tables);
+      followLoopGuard.touched(tables);
       return true;
     }(), '');
     if (_transactions.isEmpty) {

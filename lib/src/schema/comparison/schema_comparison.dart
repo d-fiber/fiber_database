@@ -101,7 +101,7 @@ final class SchemaComparison {
               what:
                   'the table ${table.name} is dropped with its rows '
                   '(allow_drop_tables)',
-              statements: [...table.searchDropStatements, 'DROP TABLE IF EXISTS ${SqlIdentifier.quote(table.name)}'],
+              statements: [...table.searchDropStatements, 'DROP TABLE IF EXISTS ${sqlIdentifier.quote(table.name)}'],
             )
           else
             SchemaDifference.note(
@@ -306,7 +306,7 @@ final class SchemaComparison {
         : null;
     if (problem != null) return SchemaDifference.note('$where $problem');
     final alter =
-        'ALTER TABLE ${SqlIdentifier.quote(table.name)} ADD COLUMN '
+        'ALTER TABLE ${sqlIdentifier.quote(table.name)} ADD COLUMN '
         '${column.definition}';
     return SchemaDifference(
       what: '$where is new',

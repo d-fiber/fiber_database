@@ -52,7 +52,7 @@ import 'package:source_gen/source_gen.dart';
 final class TableReader {
   /// Finds `@Table()`, by name so that the builder does not load the
   /// package it reads.
-  static final TypeChecker table = Checkers.table;
+  static final TypeChecker table = checkers.table;
 
   /// A reader of models.
   const TableReader();
@@ -68,7 +68,7 @@ final class TableReader {
     checkRowClass(element: element, className: className, what: '@Table');
     final annotation = ConstantReader(table.firstAnnotationOf(element));
     final name = annotation.peek('name')?.stringValue ?? pluralOf(snakeCase(className));
-    if (!SqlIdentifier.isValid(name)) {
+    if (!sqlIdentifier.isValid(name)) {
       throw InvalidGenerationSourceError(
         "@Table(name: '$name') on $className must be lowercase letters, "
         'digits and underscores: it names the table and its getter.',
@@ -93,7 +93,7 @@ final class TableReader {
       checkCompositeKey(element: element, className: className, fields: fields, names: primaryKey);
     }
     final renamedFrom = annotation.peek('renamedFrom')?.stringValue;
-    if (renamedFrom != null && !SqlIdentifier.isValid(renamedFrom)) {
+    if (renamedFrom != null && !sqlIdentifier.isValid(renamedFrom)) {
       throw InvalidGenerationSourceError(
         "@Table(renamedFrom: '$renamedFrom') on $className must be lowercase "
         'letters, digits and underscores: it is the old name the table '
@@ -149,7 +149,7 @@ final class TableReader {
   static String _keyNameOf({required ClassElement element, required String className}) {
     final marked = [
       for (final field in element.fields)
-        if (_isDeclared(field) && Checkers.primaryKey.hasAnnotationOf(field)) field.name ?? '',
+        if (_isDeclared(field) && checkers.primaryKey.hasAnnotationOf(field)) field.name ?? '',
     ];
     if (marked.length > 1) {
       throw InvalidGenerationSourceError(
@@ -199,7 +199,7 @@ final class TableReader {
         refuse('names "$name", which is no field of $className');
       }
     }
-    if (element.fields.any((field) => _isDeclared(field) && Checkers.primaryKey.hasAnnotationOf(field))) {
+    if (element.fields.any((field) => _isDeclared(field) && checkers.primaryKey.hasAnnotationOf(field))) {
       refuse(
         'and marks a field @PrimaryKey(): a table has one key, keep one of '
         'the two',

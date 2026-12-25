@@ -27,21 +27,28 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:meta/meta.dart';
+
+/// The quoting of the names of tables, columns and indexes.
+@internal
+final SqlIdentifier sqlIdentifier = SqlIdentifier._();
+
 /// The names of tables, columns and indexes, as SQL writes them.
 ///
 /// Names are quoted so a column named `order` or `group`, words of SQL,
 /// stays a name.
-// ignore: avoid_classes_with_only_static_members
-abstract final class SqlIdentifier {
-  static final RegExp _pattern = RegExp(r'^[a-z_][a-z0-9_]*$');
+final class SqlIdentifier {
+  SqlIdentifier._();
+
+  final RegExp _pattern = RegExp(r'^[a-z_][a-z0-9_]*$');
 
   /// How many quoted names [quote] remembers before it starts over.
   static const int _rememberedAtMost = 4096;
-  static final Map<String, String> _quoted = {};
+  final Map<String, String> _quoted = {};
 
   /// Whether [name] is lowercase letters, digits and underscores, not
   /// starting with a digit.
-  static bool isValid(String name) => _pattern.hasMatch(name);
+  bool isValid(String name) => _pattern.hasMatch(name);
 
   /// [name] between double quotes.
   ///
@@ -50,7 +57,7 @@ abstract final class SqlIdentifier {
   ///
   /// A query writes the same few names again and again, so the quoted
   /// names are remembered rather than checked each time.
-  static String quote(String name) {
+  String quote(String name) {
     final known = _quoted[name];
     if (known != null) return known;
     if (!isValid(name)) {

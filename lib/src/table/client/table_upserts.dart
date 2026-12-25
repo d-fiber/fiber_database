@@ -160,7 +160,7 @@ base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, 
     final checked = updates == null ? const <String>[] : session.plan.ruledColumnsOf(updates.added);
     T write() {
       final statement = session.kept(sql);
-      final answered = QueryLog.timed(sql: sql, run: () => statement.select(values).rows.single);
+      final answered = queryLog.timed(sql: sql, run: () => statement.select(values).rows.single);
       if (checked.isNotEmpty) {
         final plan = session.plan;
         if (plan.check(values: [for (final column in checked) answered[plan.indexOf(column)]], columns: checked)

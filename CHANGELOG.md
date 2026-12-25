@@ -1,3 +1,19 @@
+## 2.0.0
+
+### Breaking changes
+
+* `Database`, `SqlValues` and `ValueEquality` are extension types with a private constructor instead of abstract final classes. Their static members are the same: `Database.open`, `SqlValues.dateTime`, `ValueEquality.bytes` and every other call compile unchanged, as does the code written by earlier versions of the builder. A test on their runtime type, an `is` check or a mock of them no longer works. Migration: none for code that calls their members.
+* `like` throws an `ArgumentError` for a pattern that holds the NUL character, and never matches a text that holds one. It used to match the part before the NUL, so that a row could be kept without matching the pattern. Migration: remove the NUL from the pattern, or use `contains`, which matches a NUL.
+* `importJson` refuses, with `TransferProblem.constraint`, a backup holding a value the tables cannot read, such as the name or the index of a value the enum does not have. Such a backup used to be accepted, and every read of the table threw after. Migration: none; a backup this package wrote is imported as before.
+* `containsIgnoringCase` is written as `instr(lower(column), lower(text))` instead of `LIKE`: it still folds the letters from A to Z only, and now matches texts that hold the NUL character. Migration: none.
+* The internal helpers `SqlIdentifier`, `KeyGenerator`, `FollowLoopGuard`, `QueryLog` and `DatabaseInspector`, under `lib/src` and marked `@internal`, are single instances (`sqlIdentifier`, `keyGenerator`, `followLoopGuard`, `queryLog`, `databaseInspector`) instead of classes of static members, as are the annotation checkers of the builder. Migration: none for code that uses the public API.
+
+### Fixes
+
+* `Database.rotateKey` runs the rotations asked for at the same time one after the other. Two rotations at once shared the key stored aside, so that one could delete the key of the other: a crash, or a key store that failed, before the second stored its key left the file without a key, and the next open moved it aside and started empty. A rotation after one that could not store its key now stores that key first.
+* `isIn` of more than 100 texts finds the rows of a text that holds a lone surrogate, as `isIn` of fewer values does.
+* `startsWith` and `endsWith` match texts that hold the NUL character as Dart does: they compared the text only up to its first NUL.
+
 ## 1.2.2
 
 * A connection waits for the lock of another one from its first statement. The setup of the file used to run before the wait was set, so opening the database while another connection wrote to it, such as a job woken by the system while the app writes, failed at once with `database is locked`.

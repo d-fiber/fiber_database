@@ -71,7 +71,7 @@ Stream<List<R>> followedRows<R>({
     isGuarded = true;
     return true;
   }(), '');
-  return isGuarded ? FollowLoopGuard.wrap(stream: stream, tables: tables) : stream;
+  return isGuarded ? followLoopGuard.wrap(stream: stream, tables: tables) : stream;
 }
 
 /// The values the database returned for each list a stream emitted.

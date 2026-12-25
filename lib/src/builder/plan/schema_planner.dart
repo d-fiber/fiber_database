@@ -161,7 +161,7 @@ final class SchemaPlanner {
       if (other == null || table?.column(other.column) == null) return now;
       final annotation = stamp == Stamp.createdAt ? 'CreatedAt' : 'UpdatedAt';
       return ColumnFill(
-        sql: 'COALESCE(${SqlIdentifier.quote(other.column)}, ${now.sql})',
+        sql: 'COALESCE(${sqlIdentifier.quote(other.column)}, ${now.sql})',
         what: 'the time of their @$annotation ${other.column}',
       );
     }

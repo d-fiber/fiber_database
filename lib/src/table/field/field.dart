@@ -205,12 +205,20 @@ base mixin _TextConditions<W extends Object> on TableField<W> {
 
   /// The rows whose text matches [pattern], where `%` stands for any text
   /// and `_` for any one character, whatever the case of the letters from
-  /// A to Z.
+  /// A to Z. A text that holds the NUL character never matches a pattern.
   ///
   /// ```dart
   /// db.notes.where((o) => o.text.like('Buy % today'));
   /// ```
-  W like(String pattern) => _add(TextMatch(column: column, text: pattern, position: TextPosition.pattern));
+  ///
+  /// Throws an [ArgumentError] when [pattern] holds the NUL character,
+  /// which a pattern cannot match.
+  W like(String pattern) {
+    if (pattern.contains('\u0000')) {
+      throw ArgumentError.value(pattern, 'pattern', 'A pattern cannot hold the NUL character');
+    }
+    return _add(TextMatch(column: column, text: pattern, position: TextPosition.pattern));
+  }
 
   W _match({required String text, required TextPosition position}) => _add(
     text.isEmpty ? NullCheck(column: column, isNull: false) : TextMatch(column: column, text: text, position: position),

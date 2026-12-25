@@ -78,8 +78,8 @@ final class RenamePlan {
         );
       }
       renames.add(
-        'ALTER TABLE ${SqlIdentifier.quote(from)} RENAME TO '
-        '${SqlIdentifier.quote(to)}',
+        'ALTER TABLE ${sqlIdentifier.quote(from)} RENAME TO '
+        '${sqlIdentifier.quote(to)}',
       );
       touched
         ..remove(from)
@@ -126,8 +126,8 @@ final class RenamePlan {
           );
         }
         renames.add(
-          'ALTER TABLE ${SqlIdentifier.quote(current)} RENAME COLUMN '
-          '${SqlIdentifier.quote(old)} TO ${SqlIdentifier.quote(column)}',
+          'ALTER TABLE ${sqlIdentifier.quote(current)} RENAME COLUMN '
+          '${sqlIdentifier.quote(old)} TO ${sqlIdentifier.quote(column)}',
         );
         touched.add(current);
         tables = [

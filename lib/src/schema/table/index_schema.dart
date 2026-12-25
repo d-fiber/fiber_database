@@ -61,13 +61,13 @@ final class IndexSchema {
 
   /// The statement that creates this index.
   String get createSql =>
-      'CREATE ${isUnique ? 'UNIQUE ' : ''}INDEX ${SqlIdentifier.quote(name)} '
-      'ON ${SqlIdentifier.quote(table)} '
-      '(${columns.map(SqlIdentifier.quote).join(', ')})'
-      '${isLive ? ' WHERE ${SqlIdentifier.quote(TableSchema.deletedColumn)} IS NULL' : ''}';
+      'CREATE ${isUnique ? 'UNIQUE ' : ''}INDEX ${sqlIdentifier.quote(name)} '
+      'ON ${sqlIdentifier.quote(table)} '
+      '(${columns.map(sqlIdentifier.quote).join(', ')})'
+      '${isLive ? ' WHERE ${sqlIdentifier.quote(TableSchema.deletedColumn)} IS NULL' : ''}';
 
   /// The statement that drops this index.
-  String get dropSql => 'DROP INDEX IF EXISTS ${SqlIdentifier.quote(name)}';
+  String get dropSql => 'DROP INDEX IF EXISTS ${sqlIdentifier.quote(name)}';
 
   @override
   bool operator ==(Object other) =>

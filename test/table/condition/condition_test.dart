@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:convert';
+
 import 'package:fiber_database/src/table/condition/column_ref.dart';
 import 'package:fiber_database/src/table/condition/comparison_operator.dart';
 import 'package:fiber_database/src/table/condition/condition.dart';
@@ -123,17 +125,13 @@ void main() {
     ];
 
     // Assert
-    expect(statements[0].text, 'substr("t0"."text", 1, ?) = ?');
-    expect(statements[0].parameters, [2, '🧪a']);
-    expect(statements[1].text, 'substr("t0"."text", ?) = ?');
-    expect(statements[1].parameters, [-1, 'b']);
+    expect(statements[0].text, 'substr(CAST("t0"."text" AS BLOB), 1, ?) = ?');
+    expect(statements[0].parameters, [5, utf8.encode('🧪a')]);
+    expect(statements[1].text, 'substr(CAST("t0"."text" AS BLOB), ?) = ?');
+    expect(statements[1].parameters, [-1, utf8.encode('b')]);
     expect(statements[2].text, 'instr("t0"."text", ?) > 0');
-    expect(
-      statements[3].text,
-      '"t0"."text" LIKE ? ESCAPE '
-      r"'\'",
-    );
-    expect(statements[3].parameters, [r'%5\%\_%']);
+    expect(statements[3].text, 'instr(lower("t0"."text"), lower(?)) > 0');
+    expect(statements[3].parameters, ['5%_']);
   });
 
   test('a negation keeps the rows where its condition is unknown', () {

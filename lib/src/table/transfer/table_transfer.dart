@@ -43,7 +43,7 @@ import 'package:sqlite3/common.dart';
 /// Every row of the table [table] of [database], every column included.
 @internal
 TableExport exportTable({required CommonDatabase database, required String table}) {
-  final result = database.select('SELECT * FROM ${SqlIdentifier.quote(table)}');
+  final result = database.select('SELECT * FROM ${sqlIdentifier.quote(table)}');
   return TableExport(
     table: table,
     columns: result.columnNames,
@@ -54,14 +54,17 @@ TableExport exportTable({required CommonDatabase database, required String table
 /// Writes the rows of [tables] in [database], all or none: the tables of
 /// [replace] lose their rows first, the rows of the others are merged by
 /// their key. Each value is checked against the [rules] of its table, by
-/// table, as an insert checks it. Returns how many rows it wrote, or why
-/// it wrote none.
+/// table, as an insert checks it, and the rows written are read back by
+/// [readBack] before they are kept: a value the tables cannot read, such
+/// as the name of a value an enum does not have, refuses the import.
+/// Returns how many rows it wrote, or why it wrote none.
 @internal
 TransferResult importTables({
   required CommonDatabase database,
   required List<TableExport> tables,
   required Set<String> replace,
   Map<String, List<ColumnRule>> rules = const {},
+  void Function()? readBack,
 }) {
   for (final table in tables) {
     final columns = _columnsOf(database: database, table: table.table);
@@ -69,7 +72,7 @@ TransferResult importTables({
       return TransferRejected(problem: TransferProblem.table, detail: 'the table ${table.table} does not exist');
     }
     for (final column in table.columns) {
-      if (!columns.contains(column) || !SqlIdentifier.isValid(column)) {
+      if (!columns.contains(column) || !sqlIdentifier.isValid(column)) {
         return TransferRejected(
           problem: TransferProblem.column,
           detail: 'the table ${table.table} has no column $column',
@@ -96,18 +99,40 @@ TransferResult importTables({
       action: () {
         database.execute('PRAGMA defer_foreign_keys = ON');
         for (final name in replace) {
-          database.execute('DELETE FROM ${SqlIdentifier.quote(name)}');
+          database.execute('DELETE FROM ${sqlIdentifier.quote(name)}');
         }
         var count = 0;
         for (final table in tables) {
           count += _insert(database: database, table: table, isMerging: !replace.contains(table.table));
         }
+        _readBack(readBack);
         return Transferred(count);
       },
     );
   } on SqliteException catch (error) {
     return TransferRejected(problem: TransferProblem.constraint, detail: error.message);
+  } on _UnreadableRows catch (error) {
+    return TransferRejected(problem: TransferProblem.constraint, detail: 'a row cannot be read back: ${error.cause}');
   }
+}
+
+/// Runs [readBack], and throws an [_UnreadableRows] when it fails, so that
+/// the transaction of the import keeps nothing.
+void _readBack(void Function()? readBack) {
+  if (readBack == null) return;
+  try {
+    readBack();
+  } on Object catch (error) {
+    throw _UnreadableRows(error);
+  }
+}
+
+/// A row written by an import that its table cannot read.
+final class _UnreadableRows implements Exception {
+  /// Why the row cannot be read.
+  final Object cause;
+
+  const _UnreadableRows(this.cause);
 }
 
 /// The rejection of the first value of [table] that breaks one of
@@ -141,7 +166,7 @@ bool _isValue(Object? value) =>
     value == null || value is int || value is double || value is String || value is Uint8List;
 
 Set<String> _columnsOf({required CommonDatabase database, required String table}) {
-  if (!SqlIdentifier.isValid(table)) return const {};
+  if (!sqlIdentifier.isValid(table)) return const {};
   return {
     for (final row in database.select('SELECT name FROM pragma_table_info(?)', [table])) row['name'] as String,
   };
@@ -149,10 +174,10 @@ Set<String> _columnsOf({required CommonDatabase database, required String table}
 
 int _insert({required CommonDatabase database, required TableExport table, required bool isMerging}) {
   if (table.rows.isEmpty) return 0;
-  final columns = table.columns.map(SqlIdentifier.quote).toList();
+  final columns = table.columns.map(sqlIdentifier.quote).toList();
   final update = [for (final column in columns) '$column = excluded.$column'].join(', ');
   final statement = database.prepare(
-    'INSERT INTO ${SqlIdentifier.quote(table.table)} (${columns.join(', ')}) '
+    'INSERT INTO ${sqlIdentifier.quote(table.table)} (${columns.join(', ')}) '
     'VALUES (${List.filled(columns.length, '?').join(', ')})'
     '${isMerging ? ' ON CONFLICT DO UPDATE SET $update' : ''}',
   );

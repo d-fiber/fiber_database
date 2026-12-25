@@ -49,7 +49,7 @@ final class ViewReader {
   /// The view of [element], annotated with `@DatabaseView`.
   ViewSpec read(ClassElement element) {
     final className = element.name ?? '';
-    if (Checkers.table.hasAnnotationOf(element)) {
+    if (checkers.table.hasAnnotationOf(element)) {
       throw InvalidGenerationSourceError(
         '$className is both a @Table and a @DatabaseView: a class is the row '
         'of a table or of a view, keep one of the two.',
@@ -57,9 +57,9 @@ final class ViewReader {
       );
     }
     checkRowClass(element: element, className: className, what: '@DatabaseView');
-    final annotation = ConstantReader(Checkers.view.firstAnnotationOf(element));
+    final annotation = ConstantReader(checkers.view.firstAnnotationOf(element));
     final name = annotation.read('name').stringValue;
-    if (!SqlIdentifier.isValid(name)) {
+    if (!sqlIdentifier.isValid(name)) {
       throw InvalidGenerationSourceError(
         "@DatabaseView(name: '$name') on $className must be lowercase "
         'letters, digits and underscores: it names the view and its getter.',
@@ -119,7 +119,7 @@ final class ViewReader {
         'row read back could not set it: add {required this.$name}',
       );
     }
-    if (!Checkers.convert.hasAnnotationOf(field) && !_values.isValue(field.type)) {
+    if (!checkers.convert.hasAnnotationOf(field) && !_values.isValue(field.type)) {
       refuse(
         'is a ${field.type.getDisplayString()}: a row of $what holds values '
         '(${ValueTypeReader.allowedTypes}), or a type kept by @Convert',
@@ -128,17 +128,17 @@ final class ViewReader {
     field.refuseAnnotations(
       refuse: refuse,
       refused: [
-        Checkers.primaryKey,
-        Checkers.unique,
-        Checkers.indexedAnnotation,
-        Checkers.references,
-        Checkers.defaultValue,
-        Checkers.createdAt,
-        Checkers.updatedAt,
-        Checkers.version,
-        Checkers.rule,
-        Checkers.searchable,
-        Checkers.renamedFrom,
+        checkers.primaryKey,
+        checkers.unique,
+        checkers.indexedAnnotation,
+        checkers.references,
+        checkers.defaultValue,
+        checkers.createdAt,
+        checkers.updatedAt,
+        checkers.version,
+        checkers.rule,
+        checkers.searchable,
+        checkers.renamedFrom,
       ],
       what: 'read from the rows of $what, which',
     );

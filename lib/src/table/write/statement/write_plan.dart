@@ -112,7 +112,7 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
   }
 
   Object _generatedKey(DateTime now) =>
-      shape.keyGeneration == KeyGeneration.uuid ? KeyGenerator.uuid() : KeyGenerator.ulid(now);
+      shape.keyGeneration == KeyGeneration.uuid ? keyGenerator.uuid() : keyGenerator.ulid(now);
 
   /// The values of [row] in the order of the columns of the table, its
   /// `@UpdatedAt` set to [now], for an update or an upsert.
