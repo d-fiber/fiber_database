@@ -71,7 +71,7 @@ final class ViewSection extends TablesSection {
       ..writeln('  $where(String alias) : super(db.ColumnScope(alias));')
       ..writeln()
       ..writeln('  @override')
-      ..writeln('  $where fresh() => $where(scope.alias);');
+      ..writeln('  $where fresh() => $where(columnScope.alias);');
     for (final field in view.fields) {
       code
         ..writeln()

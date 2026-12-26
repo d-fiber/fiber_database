@@ -129,7 +129,7 @@ final class ColumnsSection extends ModelSection {
           final target = tables.model(field.target);
           final columnsName = field.isNullable || isOptional ? target.nullableColumnsName : target.columnsName;
           final scope =
-              "scope.joined(segment: '${snakeCase(field.name)}', column: '${field.column}', "
+              "columnScope.joinedScope(segment: '${snakeCase(field.name)}', column: '${field.column}', "
               "key: '${target.key.column}')";
           code.writeln(
             '  late final $columnsName<R> ${field.name} = '
@@ -139,14 +139,14 @@ final class ColumnsSection extends ModelSection {
           final target = tables.model(field.target);
           code.writeln(
             '  late final db.ListColumn<R, ${target.whereName}> ${field.name} = '
-            'db.ListColumn(scope: scope, list: ${model!.listShapeName(field)}, '
+            'db.ListColumn(scope: columnScope, list: ${model!.listShapeName(field)}, '
             'create: ${target.whereName}.new);',
           );
         case EmbeddedField():
           final columnsName = _embeddedColumnsName(field: field, isOptional: isOptional);
           code.writeln(
             '  late final $columnsName<R> ${field.name} = '
-            "$columnsName(scope.embedded('${field.column}'));",
+            "$columnsName(columnScope.embeddedScope('${field.column}'));",
           );
       }
     }
