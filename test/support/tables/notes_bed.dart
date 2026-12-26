@@ -33,11 +33,12 @@ import 'package:sqlite3/sqlite3.dart';
 import '../scenario_support.dart';
 import 'notes/database.tables.g.dart';
 
-/// Opens the tables of the module `notes` on [database], a new database in
+/// Sets up the tables of the module `notes` on [database], a new database in
 /// memory by default, or on the database already open, the lease kept by
 /// [leases].
-Future<NotesTables> openNotes({required LeaseTracker leases, CommonDatabase? database}) async {
-  final tables = await NotesTables.open(database: database ?? sqlite3.openInMemory());
+Future<NotesTables> initializeNotes({required LeaseTracker leases, CommonDatabase? database}) async {
+  final tables = NotesTables();
+  await tables.initialize(database: database ?? sqlite3.openInMemory());
   leases.track(tables.lease);
   return tables;
 }

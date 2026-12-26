@@ -152,22 +152,24 @@ void main() {
       expect(countRows(database: lease.database, table: 'cart_rows'), 20);
     });
 
-    test('typed tables closed and opened again on the same file read their '
+    test('typed tables disposed and set up again on the same file read their '
         'rows, and the old ones keep refusing', () async {
       // Arrange
       final folder = DatabaseFolder();
       addTearDown(folder.delete);
-      final first = await NotesTables.open(database: await folder.open());
+      final first = NotesTables();
+      await first.initialize(database: await folder.open());
       first.notes.insert(const NoteDraft(text: 'kept'));
-      first.close();
+      await first.dispose();
 
       // Act
-      final second = await NotesTables.open(database: await folder.open());
+      final second = NotesTables();
+      await second.initialize(database: await folder.open());
       leases.track(second.lease);
 
       // Assert
       expect(second.notes.all.get().single.text, 'kept');
-      expect(() => first.notes.all.get(), throwsA(isA<DatabaseLeaseReleasedError>()));
+      expect(() => first.notes.all.get(), throwsA(isA<NotInitializedError>()));
     });
   });
 
@@ -192,9 +194,10 @@ void main() {
     test('refuses every use of its typed tables with the typed error', () async {
       // Arrange
       await leases.open(module: _module('keep'), database: sqlite3.openInMemory());
-      final notes = await NotesTables.open();
+      final notes = NotesTables();
+      await notes.initialize();
       final note = notes.notes.insert(const NoteDraft(text: 'a')).orThrow();
-      notes.close();
+      await notes.dispose();
       final uses = <String, Object? Function()>{
         'database': () => notes.database,
         'get': () => notes.notes.all.get(),
@@ -223,7 +226,7 @@ void main() {
         try {
           value();
         } on Object catch (error) {
-          if (error is DatabaseLeaseReleasedError) refused.add(key);
+          if (error is NotInitializedError) refused.add(key);
         }
       }
 
@@ -231,14 +234,14 @@ void main() {
       expect(refused, uses.keys.toList());
     });
 
-    test('closing typed tables twice does nothing more', () async {
+    test('disposing typed tables twice does nothing more', () async {
       // Arrange
-      final notes = await NotesTables.open(database: sqlite3.openInMemory());
+      final notes = NotesTables();
+      await notes.initialize(database: sqlite3.openInMemory());
 
       // Act
-      notes
-        ..close()
-        ..close();
+      await notes.dispose();
+      await notes.dispose();
 
       // Assert
       expect(Database.leaseCount, 0);

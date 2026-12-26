@@ -145,7 +145,7 @@ void main() {
     void take() => Database.lease(notes());
 
     // Assert
-    expect(take, throwsA(isA<DatabaseNotInitializedError>()));
+    expect(take, throwsA(isA<NotInitializedError>()));
   });
 
   test('a version asked while closed is a setup error', () {
@@ -156,7 +156,7 @@ void main() {
     void read() => Database.versionOf(name);
 
     // Assert
-    expect(read, throwsA(isA<DatabaseNotInitializedError>()));
+    expect(read, throwsA(isA<NotInitializedError>()));
   });
 
   test('a database kept past the last release refuses to run', () async {

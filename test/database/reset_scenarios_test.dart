@@ -67,7 +67,7 @@ void main() {
     expect(Database.isInitialized.value, isFalse);
     expect(Database.leaseCount, 0);
     expect(lease.isReleased, isTrue);
-    expect(() => lease.database, throwsA(isA<DatabaseLeaseReleasedError>()));
+    expect(() => lease.database, throwsA(isA<NotInitializedError>()));
   });
 
   test('a lease taken before reset and released after it leaves the next database open', () async {

@@ -68,7 +68,7 @@ void main() {
     late LibraryTables db;
 
     setUp(() async {
-      seed = await LibrarySeed.open(leases);
+      seed = await LibrarySeed.seed(leases);
       db = seed.db;
     });
 
@@ -162,7 +162,7 @@ void main() {
 
     test('not the tables of another module', () async {
       // Arrange
-      final notes = await openNotes(leases: leases);
+      final notes = await initializeNotes(leases: leases);
       final stream = db.books.all.stream();
 
       // Act
@@ -225,7 +225,7 @@ void main() {
     late Writer hugo;
 
     setUp(() async {
-      db = await openCatalog(leases);
+      db = await initializeCatalog(leases);
       hugo = writerOf(db: db, name: 'Hugo');
     });
 
@@ -393,7 +393,7 @@ void main() {
     late NotesTables notes;
 
     setUp(() async {
-      notes = await openNotes(leases: leases);
+      notes = await initializeNotes(leases: leases);
     });
 
     test('a write to a table it reads by a plain key, other than a delete '

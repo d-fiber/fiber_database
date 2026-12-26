@@ -94,7 +94,7 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      db = await openLibrary(leases: leases);
+      db = await initializeLibrary(leases: leases);
       authors = db.authors.all.insert([
         for (var index = 0; index < 3; index++)
           AuthorDraft(name: 'Author $index', address: LibrarySeed.addressIn('City $index')),
@@ -179,7 +179,7 @@ void main() {
       books(2);
       final before = db.books.all.order(column: (b) => b.id).get();
       leases.release();
-      db = await openLibrary(leases: leases);
+      db = await initializeLibrary(leases: leases);
       authors = db.authors.all.insert([
         AuthorDraft(name: 'Other', address: LibrarySeed.addressIn('Elsewhere')),
       ]).orThrow();

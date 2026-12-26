@@ -43,7 +43,8 @@
 ///   final String text;
 /// }
 ///
-/// final db = await MyAppTables.open();
+/// final db = MyAppTables();
+/// await db.initialize();
 /// db.notes.insert(const NoteDraft(text: 'Buy milk'));
 /// final notes = db.notes.all.stream();
 /// ```
@@ -151,4 +152,4 @@ export 'package:fiber_database/src/table/write/result/write_conflict.dart';
 export 'package:fiber_database/src/table/write/result/write_result.dart';
 export 'package:fiber_database/src/table/write/seed_rows.dart';
 export 'package:fiber_database/src/table/write/updates.dart';
-export 'package:fiber_observable/fiber_observable.dart' show Observable;
+export 'package:fiber_observable/fiber_observable.dart' show NotInitializedError, Observable;

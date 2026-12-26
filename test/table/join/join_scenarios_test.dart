@@ -44,7 +44,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    seed = await LibrarySeed.open(leases);
+    seed = await LibrarySeed.seed(leases);
     db = seed.db;
     db.loans.all.insert([
       LoanDraft(isbn: '111', at: DateTime.utc(2026, 1, 2)),

@@ -46,7 +46,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    seed = await LibrarySeed.open(leases);
+    seed = await LibrarySeed.seed(leases);
     db = seed.db;
   });
 
@@ -254,7 +254,7 @@ void main() {
   group('converters and enums that fail on read', () {
     late CatalogTables catalog;
 
-    setUp(() async => catalog = await openCatalog(leases));
+    setUp(() async => catalog = await initializeCatalog(leases));
 
     test('a value its converter cannot read makes every read of that row '
         'throw, while the reads of other columns go on', () {

@@ -41,7 +41,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLedger(leases);
+    db = await initializeLedger(leases);
   });
 
   tearDown(() => leases.release());

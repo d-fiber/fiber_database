@@ -43,7 +43,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    notes = await openNotes(leases: leases);
+    notes = await initializeNotes(leases: leases);
     notes.notes.all.insert(const [
       NoteDraft(text: 'learn dart', priority: Priority.high),
       NoteDraft(text: 'Learn SQL'),

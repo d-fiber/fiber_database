@@ -49,7 +49,11 @@ final class EncryptedNotes {
 
   File get file => File('${folder.path}/${Database.fileName}');
 
-  Future<DatabaseExampleTables> open() => DatabaseExampleTables.open(keys: keys);
+  Future<DatabaseExampleTables> initializeTables() async {
+    final tables = DatabaseExampleTables();
+    await tables.initialize(keys: keys);
+    return tables;
+  }
 
   void delete() {
     _messenger.setMockMethodCallHandler(_pathProvider, null);

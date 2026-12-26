@@ -78,20 +78,6 @@ final class DatabaseInvalidModuleNameError extends DatabaseSetupError {
       );
 }
 
-/// A lease was asked before `Database.initialize()` completed, or after
-/// the last lease closed the database.
-final class DatabaseNotInitializedError extends DatabaseSetupError {
-  /// The error of a lease asked while the database is closed.
-  DatabaseNotInitializedError()
-    : super(
-        name: 'DatabaseNotInitializedError',
-        message:
-            'The database of the app is not open: take the lease with '
-            'Database.open(), or await Database.initialize() right '
-            'before Database.lease().',
-      );
-}
-
 /// The app is built without encryption support, so the database would be
 /// readable outside of it.
 final class DatabaseNotEncryptedError extends DatabaseSetupError {
@@ -188,21 +174,6 @@ final class DatabaseDowngradeError extends DatabaseSetupError {
             'The database holds the module ${module.value} at version '
             '$stored, but this build only knows version $known. A module '
             'never removes a migration: install the newer build again.',
-      );
-}
-
-/// A lease was read after it was released.
-final class DatabaseLeaseReleasedError extends DatabaseSetupError {
-  /// The module of the released lease.
-  final RawModuleName module;
-
-  /// The error of a lease of [module] read after its release.
-  DatabaseLeaseReleasedError(this.module)
-    : super(
-        name: 'DatabaseLeaseReleasedError',
-        message:
-            'The lease of the module ${module.value} was released: take a new '
-            'one with Database.lease().',
       );
 }
 

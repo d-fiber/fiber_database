@@ -140,7 +140,7 @@ void main() {
     void read() => old.database;
 
     // Assert
-    expect(read, throwsA(isA<DatabaseLeaseReleasedError>()));
+    expect(read, throwsA(isA<NotInitializedError>()));
   });
 
   test('a thousand random openings and releases keep the count', () async {

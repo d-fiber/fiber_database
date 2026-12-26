@@ -4,35 +4,16 @@
 // ignore_for_file: type=lint, invalid_use_of_internal_member, invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 import 'package:fiber_database/fiber_database.dart' as db;
-import 'package:sqlite3/common.dart' as sql;
 
 import 'models.dart';
 
-/// The tables of this package: open them once with [open], then read and write each table through its getter.
+/// The tables of this package: build them, await [initialize] once, then read and write each table through its getter.
 final class TrashTables extends db.ModuleDatabase {
-  TrashTables._(super.lease);
+  /// The tables of this package, which read nothing until [initialize].
+  TrashTables() : super(module);
 
   /// The module of these tables, whose versions are recorded in `lib/gen/database/schema.g.dart`.
   static const db.DatabaseModule module = _TrashModule();
-
-  /// Opens the tables, bringing them up to date first; [close] releases them.
-  ///
-  /// [database] and [keys] replace the file and the system key store in a test.
-  ///
-  /// [clock] replaces the time the tables read (`@CreatedAt`, `@UpdatedAt`, expiry, trash), in a test.
-  static Future<TrashTables> open({
-    sql.CommonDatabase? database,
-    db.DatabaseKeyStore keys = const db.DatabaseKeyStore.secure(),
-    db.DatabaseClock clock = db.systemClock,
-  }) async =>
-      TrashTables._(await db.Database.open(module: module, database: database, keys: keys, clock: clock))
-        .._purgeExpired();
-
-  /// Opens the tables on an empty database in memory, for a test.
-  ///
-  /// [clock] replaces the time the tables read (`@CreatedAt`, `@UpdatedAt`, expiry, trash), in a test.
-  static Future<TrashTables> inMemory({db.DatabaseClock? clock}) async =>
-      TrashTables._(await db.ModuleDatabase.leaseInMemory(module, clock: clock)).._purgeExpired();
 
   @override
   List<String> get tableNames => const [
@@ -54,9 +35,8 @@ final class TrashTables extends db.ModuleDatabase {
     _visitShape,
   ];
 
-  void _purgeExpired() {
-    visits.expired.purge();
-  }
+  @override
+  List<db.ExpiredRows> get expiredRows => [visits.expired];
 
   /// The table of [Folder].
   late final db.TableClient<Folder, int, FolderWhere, FolderUpdates, FolderDraft> folders = db.TableClient(

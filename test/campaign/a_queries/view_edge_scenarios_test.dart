@@ -39,7 +39,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
   tearDown(() => leases.release());

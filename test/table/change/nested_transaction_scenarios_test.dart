@@ -46,7 +46,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
     seen = [];
     subscription = stress.measures.all.stream().listen((rows) => seen.add(rows.length));
     await pumpEventQueue();

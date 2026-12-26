@@ -50,10 +50,11 @@ void main() {
 
     setUp(() async {
       now = DateTime.utc(2026, 3, 1, 9);
-      db = await TrashTables.inMemory(clock: () => now);
+      db = TrashTables();
+      await db.initialize(isInMemory: true, clock: () => now);
     });
 
-    tearDown(() => db.close());
+    tearDown(() => db.dispose());
 
     Note noteOf(String code) {
       final folder = db.folders.insert(const FolderDraft('work')).orThrow();
@@ -117,8 +118,9 @@ void main() {
 
     test('defaults to the clock of the system', () async {
       // Arrange
-      final system = await TrashTables.inMemory();
-      addTearDown(system.close);
+      final system = TrashTables();
+      await system.initialize(isInMemory: true);
+      addTearDown(system.dispose);
       final before = DateTime.now();
 
       // Act
@@ -137,7 +139,7 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      seed = await LibrarySeed.open(leases);
+      seed = await LibrarySeed.seed(leases);
     });
 
     tearDown(() => leases.release());
@@ -197,7 +199,7 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      stress = await openStress(leases: leases);
+      stress = await initializeStress(leases: leases);
       stress.measures.insert(const MeasureDraft()).orThrow();
     });
 
@@ -258,7 +260,7 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      stress = await openStress(leases: leases);
+      stress = await initializeStress(leases: leases);
     });
 
     tearDown(() => leases.release());
@@ -298,7 +300,7 @@ void main() {
 
     test('emits a change of a related row, read in the same query', () async {
       // Arrange
-      final seed = await LibrarySeed.open(leases);
+      final seed = await LibrarySeed.seed(leases);
 
       // Act
       final seen = <List<Book>>[];
@@ -343,7 +345,7 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      seed = await LibrarySeed.open(leases);
+      seed = await LibrarySeed.seed(leases);
     });
 
     tearDown(() => leases.release());

@@ -48,7 +48,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
   tearDown(() => leases.release());
@@ -96,7 +96,7 @@ void main() {
       db.memos.key(deleted.id).delete().orThrow();
       final text = db.exportJson().encode();
       leases.release();
-      final other = await openCatalog(leases);
+      final other = await initializeCatalog(leases);
 
       // Act
       final result = other.importJson(ModuleExport.fromJson(jsonDecode(text) as Map<String, Object?>));

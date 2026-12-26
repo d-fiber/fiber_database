@@ -2,9 +2,50 @@
 
 ### Breaking changes
 
-* `insert`, `insertAll` and `upsert` give back a text that holds a lone surrogate as it is stored, with U+FFFD in place of the surrogate. They used to give back the text as written, so the returned row differed from the one `find` reads. Migration: none; compare with the row read back if the code relied on the surrogate.
+Every read and write of a table names its rows with a selector, then says what to do with them: `db.notes.key(id).get()`, `db.notes.all.delete()`, `db.notes.keys(ids).delete()`. The generated tables are built with no I/O, then set up with `initialize`, and expose `isInitialized`. Migration: replace each name as the table below says.
+
+| Removed | Replacement |
+|---|---|
+| `table.find(id)` | `table.key(id).get()` |
+| `table.resolve(ref)` | `table.key(ref.id).get()` |
+| generated `ref.load(tables)` | `ref.get(tables)` |
+| `table.delete(row)` | `table.key(row.id).delete()` |
+| `table.deleteEach(keys)` | `table.keys(keys).delete()` |
+| `table.restore(id)` | `table.key(id).restore()` |
+| `table.purge(id)` | `table.key(id).purge()` |
+| `table.purgeExpired()` | `table.expired.purge()` |
+| `table.updateByKey(key: k, values: v)` | `table.key(k).update(v)` |
+| `table.upsert(row)` | `table.save(row)` |
+| `table.upsertAll(rows)` | `table.all.save(rows)` |
+| `table.upsertBy(draft: d, onConflict: pick, onUpdate: u)` | `table.unique(pick).save(d, onUpdate: u)` |
+| `table.mergeBy(draft: d, onConflict: pick, onUpdate: u)` | `table.unique(pick).merge(d, onUpdate: u)` |
+| `table.insertAll(drafts)` | `table.all.insert(drafts)` |
+| `table.all.entireTable().delete()` / `.update(v)` | `table.all.delete()` / `table.all.update(v)` |
+| `Query<T, W, U>` | `Query<T, W, U, D>`, `D` being what an insert takes |
+| `DatabaseKeyStore.read()` / `write(key)` | `get()` / `save(key)`, on `MemoryKeyStore` too |
+| `await XTables.open(database:, keys:, clock:)` | `final tables = XTables(); await tables.initialize(database:, keys:, clock:);` |
+| `await XTables.inMemory(clock:)` | `final tables = XTables(); await tables.initialize(isInMemory: true, clock:);` |
+| `ModuleDatabase(lease)` | `ModuleDatabase(module)`, the lease taken by `initialize` |
+| `ModuleDatabase.close()` | `await ModuleDatabase.dispose()` |
+| `ModuleDatabase.leaseInMemory(module)` | `initialize(isInMemory: true)` of the generated tables |
+| `DatabaseNotInitializedError` | `NotInitializedError`, from fiber_observable, which this package exports |
+| `DatabaseLeaseReleasedError` | `NotInitializedError` |
+
+* The generated `<Package>Tables` are built with `<Package>Tables()`, which reads nothing, then set up with `await tables.initialize()`. `isInitialized` turns `true` once it completes and `false` after `dispose`. A second `initialize` returns at once, two at the same time share one setup, and `initialize` after `dispose` sets the tables up again. A read before `initialize` completes, or after `dispose`, throws a `NotInitializedError` naming the tables.
+* A released `DatabaseLease`, and `Database.lease`, `versionOf`, `compact` and `rotateKey` while the database is not initialized, throw a `NotInitializedError`. A stream of a query whose tables are disposed gives a `NotInitializedError`, then ends. A switch over `DatabaseSetupError` loses two cases.
+* `table.all` and an ordered query delete and update too: the `entireTable()` guard is gone, `all.delete()` empties the table on purpose.
+* `table.keys(keys).delete()` reads the rows as any query does, so it no longer counts an expired row, which the next purge deletes anyway.
+* `DatabaseNotUniqueError` says `unique on <table> picks <columns>`.
+* `insert`, `all.insert` and `save` give back a text that holds a lone surrogate as it is stored, with U+FFFD in place of the surrogate. They used to give back the text as written, so the returned row differed from the one `key(id).get()` reads. Migration: none; compare with the row read back if the code relied on the surrogate.
 * `page` throws a `StateError` on a query that has a `limit` or an `offset`. It used to drop them without notice and read every row past the cursor. Migration: remove the `limit` and `offset`, which the size and the cursor of the `TablePageRequest` replace.
 * `sum` of an `int` column, and the grouped `sum`, throw a `DatabaseSumOverflowError` instead of a `SqliteException` when the total passes the largest `int`. A switch over `DatabaseSetupError` gets a new case. Migration: catch `DatabaseSumOverflowError` in place of `SqliteException`.
+
+### Features
+
+* `Selection`, `ListSelection` and `KeySelection`, the selections every query and every key of a table are. `ListSelection.of(query)` and `KeySelection.of(table.key(id))` make the selections a DAO hands out, whose `delete` throws a `DatabaseWriteRejectedError` when the table refuses it.
+* `table.key(id)`, a `KeyQuery`: `get`, `require`, `stream`, `count`, `exists`, `delete`, `update(values)`, `restore` and `purge` of the row of one key.
+* `table.keys(ids)`, `table.unique(pick)` with `save` and `merge`, `table.expired` with `purge`, `all.save(rows)` and `all.insert(drafts)`.
+* Requires `fiber_observable` 4.0.0, for `Initializable` and `NotInitializedError`.
 
 ## 2.0.1
 

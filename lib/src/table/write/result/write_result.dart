@@ -42,7 +42,7 @@ import 'package:fiber_database/src/table/write/result/write_conflict.dart';
 /// ```dart
 /// switch (users.insert(UserDraft(email: email))) {
 ///   case Written(:final value):
-///     open(value);
+///     show(value);
 ///   case Rejected(conflict: WriteConflict.unique, :final fields)
 ///       when fields.contains(const FieldName('email')):
 ///     showEmailTaken();

@@ -44,7 +44,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    notes = await openNotes(leases: leases);
+    notes = await initializeNotes(leases: leases);
   });
 
   tearDown(() => leases.release());
@@ -137,7 +137,7 @@ void main() {
 
     test('of a key of two columns, and of none, delete what they select', () async {
       // Arrange
-      final catalog = await openCatalog(leases);
+      final catalog = await initializeCatalog(leases);
       final writer = writerOf(db: catalog, name: 'Hugo');
       final novel = novelOf(db: catalog, writer: writer, title: 'Les Misérables');
       final label = catalog.labels.insert(const catalog_tables.LabelDraft('picked')).orThrow();

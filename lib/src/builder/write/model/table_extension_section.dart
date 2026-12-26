@@ -57,8 +57,10 @@ final class TableExtensionSection extends ModelSection {
       ..writeln(
         'extension ${model.tableExtensionName} on db.TableClient<'
         '${tables.generics(model)}> {',
-      )
-      ..writeln('  ${package.className} get _tables => owner as ${package.className};');
+      );
+    if (reverses.isNotEmpty || links.isNotEmpty) {
+      code.writeln('  ${package.className} get _tables => owner as ${package.className};');
+    }
     for (final reverse in reverses) {
       final source = reverse.source;
       final condition = switch (reverse.field) {

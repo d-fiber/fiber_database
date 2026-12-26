@@ -72,7 +72,7 @@ void main() {
   group('values', () {
     late NotesTables db;
 
-    setUp(() async => db = await openNotes(leases: leases));
+    setUp(() async => db = await initializeNotes(leases: leases));
 
     test('a text written like SQL is stored and read back as it is', () {
       // Arrange
@@ -159,7 +159,7 @@ void main() {
   group('search', () {
     late CatalogTables db;
 
-    setUp(() async => db = await openCatalog(leases));
+    setUp(() async => db = await initializeCatalog(leases));
 
     test('a search made of FTS operators and quotes never fails and finds '
         'the words', () {
@@ -182,7 +182,7 @@ void main() {
   group('backups', () {
     late NotesTables db;
 
-    setUp(() async => db = await openNotes(leases: leases));
+    setUp(() async => db = await initializeNotes(leases: leases));
 
     test('a table backup of the table of the module versions is refused '
         'and leaves the versions as they were', () {
@@ -427,7 +427,7 @@ void main() {
 
     test('the inspector refuses a table name written like SQL', () async {
       // Arrange
-      final db = await openNotes(leases: leases);
+      final db = await initializeNotes(leases: leases);
 
       // Act
       Object? error;

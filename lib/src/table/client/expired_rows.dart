@@ -33,7 +33,7 @@ import 'package:meta/meta.dart';
 /// The rows of a table older than its `expiresAfter`, reached by
 /// `db.sessions.expired`.
 ///
-/// The table never reads them, and deletes them when it opens and on its
+/// The table never reads them, and deletes them in `initialize` and on its
 /// first write of each day, so an app rarely needs [purge].
 ///
 /// ```dart

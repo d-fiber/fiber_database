@@ -65,7 +65,7 @@ void main() {
 
   test('an import of an enum index the enum does not have is refused, and the rows stay as they were', () async {
     // Arrange
-    final db = await openCatalog(leases);
+    final db = await initializeCatalog(leases);
     novelOf(
       db: db,
       writer: writerOf(db: db, name: 'Hugo'),
@@ -86,7 +86,7 @@ void main() {
 
   test('an import of an enum name the enum does not have is refused, and the rows stay as they were', () async {
     // Arrange
-    final notes = await openNotes(leases: leases);
+    final notes = await initializeNotes(leases: leases);
     notes.notes.insert(const NoteDraft(text: 'Buy milk'));
     final backup = changed(export: notes.exportJson(), table: '_notes', column: 'priority', value: 'bogus');
 
@@ -103,7 +103,7 @@ void main() {
 
   test('an export imported again keeps every row', () async {
     // Arrange
-    final notes = await openNotes(leases: leases);
+    final notes = await initializeNotes(leases: leases);
     notes.notes.all.insert([for (var index = 0; index < 20; index++) NoteDraft(text: 'note $index')]).orThrow();
     final backup = notes.exportJson();
 

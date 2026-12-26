@@ -44,8 +44,8 @@ import 'package:meta/meta.dart';
 /// write rolled back leads to none. Each listener reads on its own. A read
 /// that throws is an error of the stream, which goes on. The stream ends
 /// when the lease of [owner] is released, and when the database closes; a
-/// listener that starts after the release gets a
-/// `DatabaseLeaseReleasedError`, then the end.
+/// listener that starts after the release gets a `NotInitializedError`,
+/// then the end.
 ///
 /// When [isDistinct], a read whose rows hold the same values as the last
 /// rows emitted emits nothing: the values the database returned are
@@ -60,8 +60,8 @@ Stream<List<R>> followedRows<R>({
   final stream = ComputedObservable<List<R>>(
     read: isDistinct ? () => _recorded(read) : read,
     changes: () {
-      final lease = owner.lease;
-      if (lease.isReleased) return const Stream<void>.empty();
+      final lease = owner.currentLease;
+      if (lease == null || lease.isReleased) return const Stream<void>.empty();
       return TableChanges.of(lease.database).seenBy(lease: lease, tables: tables);
     },
     same: isDistinct ? _sameRows : _never,

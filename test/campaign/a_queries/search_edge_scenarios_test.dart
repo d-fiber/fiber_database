@@ -42,7 +42,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
     writer = writerOf(db: db, name: 'Hugo');
   });
 

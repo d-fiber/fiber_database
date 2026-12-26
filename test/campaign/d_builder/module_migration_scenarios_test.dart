@@ -197,8 +197,9 @@ void main() {
       'a new install inserts the seeds of version 2 in the table of version 3, whose column came after them',
       () async {
         // Act
-        final db = await VaultTables.open(database: sqlite3.openInMemory());
-        addTearDown(db.close);
+        final db = VaultTables();
+        await db.initialize(database: sqlite3.openInMemory());
+        addTearDown(db.dispose);
 
         // Assert
         expect(db.folders.all.get().map((folder) => '${folder.name} ${folder.color}'), ['Inbox null', 'Archive null']);
@@ -211,8 +212,9 @@ void main() {
       await leases.open(
         module: TestModule(name: 'vault', migrations: migrations.sublist(0, 1)),
       );
-      final db = await VaultTables.open();
-      addTearDown(db.close);
+      final db = VaultTables();
+      await db.initialize();
+      addTearDown(db.dispose);
 
       // Act
       final names = db.folders.all.get().map((folder) => folder.name);
@@ -242,8 +244,9 @@ void main() {
           ],
         ),
       );
-      final db = await VaultTables.open();
-      addTearDown(db.close);
+      final db = VaultTables();
+      await db.initialize();
+      addTearDown(db.dispose);
 
       // Act
       final names = db.folders.all.get().map((folder) => folder.name);

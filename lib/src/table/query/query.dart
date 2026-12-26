@@ -189,7 +189,7 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
   /// read. A write made with SQL written by hand is not seen. Each listener
   /// gets its own reads, starting with the rows at the time it listens. The
   /// stream ends when the database closes, and after a
-  /// `DatabaseLeaseReleasedError` when the lease is released.
+  /// `NotInitializedError` once the tables are disposed.
   ///
   /// It emits only when the rows really changed: a write that leaves the
   /// values of the rows as they were, such as an update writing the same

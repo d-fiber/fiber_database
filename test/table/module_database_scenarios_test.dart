@@ -51,9 +51,9 @@ void main() {
       'and a stream of one sees nothing of the other', () async {
     // Arrange
     final database = sqlite3.openInMemory();
-    final notesOpening = openNotes(leases: leases, database: database);
-    final stressOpening = openStress(leases: leases, database: database);
-    final otherOpening = openStress(leases: leases, database: database);
+    final notesOpening = initializeNotes(leases: leases, database: database);
+    final stressOpening = initializeStress(leases: leases, database: database);
+    final otherOpening = initializeStress(leases: leases, database: database);
     final notes = await notesOpening;
     final stress = await stressOpening;
     await otherOpening;
@@ -78,8 +78,8 @@ void main() {
       'made inside it, as they share one connection', () async {
     // Arrange
     final database = sqlite3.openInMemory();
-    final notes = await openNotes(leases: leases, database: database);
-    final stress = await openStress(leases: leases);
+    final notes = await initializeNotes(leases: leases, database: database);
+    final stress = await initializeStress(leases: leases);
     final seen = <int>[];
     final subscription = stress.measures.all.stream().listen((rows) => seen.add(rows.length));
     await pumpEventQueue();
@@ -106,7 +106,7 @@ void main() {
   test('a typed write inside the migration of another module is kept with '
       'it, or undone with it when the migration fails', () async {
     // Arrange
-    final stress = await openStress(leases: leases, database: sqlite3.openInMemory());
+    final stress = await initializeStress(leases: leases, database: sqlite3.openInMemory());
     final kept = TestModule(
       name: 'kept',
       migrations: [
@@ -138,7 +138,7 @@ void main() {
   test('a typed transaction inside a raw BEGIN is a savepoint, undone by '
       'the raw ROLLBACK', () async {
     // Arrange
-    final stress = await openStress(leases: leases, database: sqlite3.openInMemory());
+    final stress = await initializeStress(leases: leases, database: sqlite3.openInMemory());
 
     // Act
     stress.database.execute('BEGIN');
@@ -156,7 +156,7 @@ void main() {
     // Arrange
     final folder = DatabaseFolder();
     addTearDown(folder.delete);
-    final stress = await openStress(leases: leases, database: await folder.open());
+    final stress = await initializeStress(leases: leases, database: await folder.open());
     const secret = 'a secret written through the typed tables';
 
     // Act
@@ -174,12 +174,13 @@ void main() {
     // Arrange
     final folder = DatabaseFolder();
     addTearDown(folder.delete);
-    final first = await StressTables.open(database: await folder.open());
+    final first = StressTables();
+    await first.initialize(database: await folder.open());
     first.measures.insert(const MeasureDraft(label: 'kept'));
-    first.close();
+    await first.dispose();
 
     // Act
-    final again = await openStress(leases: leases, database: await folder.open());
+    final again = await initializeStress(leases: leases, database: await folder.open());
 
     // Assert
     expect(again.measures.all.one()?.label, 'kept');

@@ -33,10 +33,11 @@ import 'tables/ledger/database.tables.g.dart';
 import 'tables/ledger/post.dart';
 import 'tables/ledger/topic.dart';
 
-/// Opens the tables of the module `ledger` in memory, the lease kept by
+/// Sets up the tables of the module `ledger` in memory, the lease kept by
 /// [leases].
-Future<LedgerTables> openLedger(LeaseTracker leases) async {
-  final tables = await LedgerTables.inMemory();
+Future<LedgerTables> initializeLedger(LeaseTracker leases) async {
+  final tables = LedgerTables();
+  await tables.initialize(isInMemory: true);
   leases.track(tables.lease);
   return tables;
 }

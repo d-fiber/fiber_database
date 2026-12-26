@@ -44,7 +44,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLedger(leases);
+    db = await initializeLedger(leases);
   });
 
   tearDown(() => leases.release());
@@ -151,7 +151,7 @@ void main() {
   group('modules', () {
     test('a transaction undoes the writes of another module made inside it', () async {
       // Arrange
-      final library = await openLibrary(leases: leases);
+      final library = await initializeLibrary(leases: leases);
 
       // Act
       expect(
@@ -170,7 +170,7 @@ void main() {
 
     test('a transaction of one module nests in the transaction of another', () async {
       // Arrange
-      final library = await openLibrary(leases: leases);
+      final library = await initializeLibrary(leases: leases);
 
       // Act
       library.transaction(() {
@@ -191,17 +191,17 @@ void main() {
     });
   });
 
-  group('after close', () {
-    test('every write and transaction throws the typed error', () {
+  group('after dispose', () {
+    test('every write and transaction throws the typed error', () async {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
-      db.close();
+      await db.dispose();
 
       // Act and assert
-      expect(() => db.accounts.insert(const AccountDraft(handle: 'b')), throwsA(isA<DatabaseLeaseReleasedError>()));
-      expect(() => db.accounts.update(ann), throwsA(isA<DatabaseLeaseReleasedError>()));
-      expect(() => db.accounts.keys([ann.id]).delete(), throwsA(isA<DatabaseLeaseReleasedError>()));
-      expect(() => db.transaction(() => 1), throwsA(isA<DatabaseLeaseReleasedError>()));
+      expect(() => db.accounts.insert(const AccountDraft(handle: 'b')), throwsA(isA<NotInitializedError>()));
+      expect(() => db.accounts.update(ann), throwsA(isA<NotInitializedError>()));
+      expect(() => db.accounts.keys([ann.id]).delete(), throwsA(isA<NotInitializedError>()));
+      expect(() => db.transaction(() => 1), throwsA(isA<NotInitializedError>()));
     });
   });
 

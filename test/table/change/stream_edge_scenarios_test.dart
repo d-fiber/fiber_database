@@ -45,7 +45,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
   });
 
   tearDown(() => leases.release());
@@ -130,7 +130,7 @@ void main() {
 
   test('another lease of the module is seen, SQL written by hand is not', () async {
     // Arrange
-    final other = await openStress(leases: leases);
+    final other = await initializeStress(leases: leases);
     final seen = <int>[];
     final subscription = stress.measures.all.stream().listen((rows) => seen.add(rows.length));
     await pumpEventQueue();
@@ -149,9 +149,10 @@ void main() {
   test('a stream listened after its lease is released sends the typed error '
       'and ends', () async {
     // Arrange
-    final released = await StressTables.open();
+    final released = StressTables();
+    await released.initialize();
     final streamed = released.measures.all.stream();
-    released.close();
+    await released.dispose();
     final errors = <Object>[];
     final done = Completer<void>();
 
@@ -160,13 +161,14 @@ void main() {
     await done.future.timeout(const Duration(seconds: 1));
 
     // Assert
-    expect(errors.single, isA<DatabaseLeaseReleasedError>());
+    expect(errors.single, isA<NotInitializedError>());
   });
 
   test('a stream whose lease is released while another lease holds the '
       'database ends at the release', () async {
     // Arrange
-    final follower = await StressTables.open();
+    final follower = StressTables();
+    await follower.initialize();
     final events = <String>[];
     final done = Completer<void>();
     follower.measures.all.stream().listen(
@@ -177,7 +179,7 @@ void main() {
     await pumpEventQueue();
 
     // Act
-    follower.close();
+    await follower.dispose();
     await done.future.timeout(const Duration(seconds: 1));
 
     // Assert
@@ -187,18 +189,19 @@ void main() {
   test('every stream ends when the last lease closes the database', () async {
     // Arrange
     leases.release();
-    final alone = await StressTables.open(database: sqlite3.openInMemory());
+    final alone = StressTables();
+    await alone.initialize(database: sqlite3.openInMemory());
     final done = Completer<void>();
     alone.measures.all.stream().listen((_) {}, onDone: done.complete);
     await pumpEventQueue();
 
     // Act
-    alone.close();
+    await alone.dispose();
     await done.future.timeout(const Duration(seconds: 1));
 
     // Assert
     expect(Database.isInitialized.value, isFalse);
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
   });
 
   test('a thousand streams listened then cancelled leave no listener '

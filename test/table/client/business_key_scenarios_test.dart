@@ -40,7 +40,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
   tearDown(() => leases.release());
@@ -195,7 +195,8 @@ void main() {
       db.database.execute('INSERT INTO catalog_visits (page, created_at) VALUES (?, ?)', ['old', old]);
 
       // Act
-      final again = await CatalogTables.open();
+      final again = CatalogTables();
+      await again.initialize();
       leases.track(again.lease);
 
       // Assert

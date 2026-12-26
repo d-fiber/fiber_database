@@ -47,7 +47,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLibrary(leases: leases);
+    db = await initializeLibrary(leases: leases);
     final authors = [
       for (var index = 0; index < 500; index++)
         db.authors.insert(AuthorDraft(name: 'Author $index', address: LibrarySeed.addressIn('City $index'))).orThrow(),

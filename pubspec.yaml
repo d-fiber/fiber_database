@@ -15,7 +15,10 @@ dependencies:
   build: ^5.0.0
   collection: ^1.19.1
   dart_style: ^3.1.14
-  fiber_observable: ^3.0.4
+  fiber_observable:
+    git:
+      url: https://github.com/d-fiber/fiber_observable.git
+      ref: af4c810b2c5ce524b6a5b17a8b927d81a7fd2090
   flutter:
     sdk: flutter
   flutter_secure_storage: ^11.2.0

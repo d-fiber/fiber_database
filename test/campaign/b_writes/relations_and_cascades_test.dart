@@ -46,7 +46,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLedger(leases);
+    db = await initializeLedger(leases);
   });
 
   tearDown(() => leases.release());
@@ -260,7 +260,7 @@ void main() {
   group('self relations of many levels', () {
     late StressTables stress;
 
-    setUp(() async => stress = await openStress(leases: leases));
+    setUp(() async => stress = await initializeStress(leases: leases));
 
     test('a chain of two hundred nodes is deleted from its root', () {
       // Arrange

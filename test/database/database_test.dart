@@ -104,7 +104,7 @@ void main() {
       void take() => Database.lease(module);
 
       // Assert
-      expect(take, throwsA(isA<DatabaseNotInitializedError>()));
+      expect(take, throwsA(isA<NotInitializedError>()));
     });
   });
 
@@ -503,7 +503,7 @@ void main() {
 
       // Assert
       expect(taken.isReleased, isTrue);
-      expect(() => taken.database, throwsA(isA<DatabaseLeaseReleasedError>()));
+      expect(() => taken.database, throwsA(isA<NotInitializedError>()));
     });
 
     test('releasing twice releases once', () async {

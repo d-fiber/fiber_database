@@ -38,7 +38,7 @@ void main() {
   testWidgets('the screen adds, filters, pins and deletes notes', (tester) async {
     final file = EncryptedNotes();
     addTearDown(file.delete);
-    final tables = await tester.runAsync(file.open);
+    final tables = await tester.runAsync(file.initializeTables);
     await tester.pumpWidget(MaterialApp(home: NotesScreen(tables: tables!)));
     for (final text in ['Buy milk', 'Call Ada']) {
       await tester.enterText(find.byKey(const Key('new note')), text);

@@ -437,7 +437,7 @@ void main() {
       final rotation = Database.rotateKey(DatabaseKey.generate());
 
       // Assert
-      await expectLater(rotation, throwsA(isA<DatabaseNotInitializedError>()));
+      await expectLater(rotation, throwsA(isA<NotInitializedError>()));
     });
   });
 

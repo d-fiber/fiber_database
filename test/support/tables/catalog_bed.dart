@@ -32,10 +32,11 @@ import 'catalog/database.tables.g.dart';
 import 'catalog/novel.dart';
 import 'catalog/writer.dart';
 
-/// Opens the tables of the module `catalog` in memory, the lease kept by
+/// Sets up the tables of the module `catalog` in memory, the lease kept by
 /// [leases].
-Future<CatalogTables> openCatalog(LeaseTracker leases) async {
-  final tables = await CatalogTables.inMemory();
+Future<CatalogTables> initializeCatalog(LeaseTracker leases) async {
+  final tables = CatalogTables();
+  await tables.initialize(isInMemory: true);
   leases.track(tables.lease);
   return tables;
 }

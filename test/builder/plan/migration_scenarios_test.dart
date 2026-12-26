@@ -99,7 +99,7 @@ void main() {
     old.release();
 
     // Act
-    final notes = await openNotes(leases: leases, database: await folder.open());
+    final notes = await initializeNotes(leases: leases, database: await folder.open());
 
     // Assert
     expect(Database.versionOf(ModuleName('notes')), 4);
@@ -116,7 +116,7 @@ void main() {
     (await Database.open(module: _notesAt(1), database: await folder.open())).release();
 
     // Act
-    final notes = await openNotes(leases: leases, database: await folder.open());
+    final notes = await initializeNotes(leases: leases, database: await folder.open());
 
     // Assert
     final last = _version(4);
@@ -141,7 +141,7 @@ void main() {
     old.release();
 
     // Act
-    final notes = await openNotes(leases: leases, database: await folder.open());
+    final notes = await initializeNotes(leases: leases, database: await folder.open());
 
     // Assert
     final note = notes.notes.all.one()!;
@@ -157,7 +157,7 @@ void main() {
     old.release();
 
     // Act
-    final notes = await openNotes(leases: leases, database: await folder.open());
+    final notes = await initializeNotes(leases: leases, database: await folder.open());
     final home = notes.labels.insert(const LabelDraft('home')).orThrow();
     final work = notes.labels.insert(const LabelDraft('work')).orThrow();
     final kept = notes.notes.all.one()!;
@@ -169,17 +169,17 @@ void main() {
     expect([for (final label in read?.labels ?? <Label>[]) label.name], ['work', 'home']);
   });
 
-  test('close gives the lease back, after which the tables throw', () async {
+  test('dispose gives the lease back, after which the tables throw', () async {
     // Arrange
-    final notes = await NotesTables.open(database: await folder.open());
+    final notes = NotesTables();
+    await notes.initialize(database: await folder.open());
 
     // Act
-    notes
-      ..close()
-      ..close();
+    await notes.dispose();
+    await notes.dispose();
 
     // Assert
     expect(Database.isInitialized.value, isFalse);
-    expect(() => notes.notes.all.count(), throwsA(isA<DatabaseLeaseReleasedError>()));
+    expect(() => notes.notes.all.count(), throwsA(isA<NotInitializedError>()));
   });
 }

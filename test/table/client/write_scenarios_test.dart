@@ -48,7 +48,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    notes = await openNotes(leases: leases);
+    notes = await initializeNotes(leases: leases);
   });
 
   tearDown(() => leases.release());
@@ -277,7 +277,7 @@ void main() {
     void read() => notes.notes.all.get();
 
     // Assert
-    expect(read, throwsA(isA<DatabaseLeaseReleasedError>()));
+    expect(read, throwsA(isA<NotInitializedError>()));
   });
 
   test('insert gives back the row as stored for a text with a lone surrogate', () {

@@ -313,7 +313,11 @@ final class Note {
         usage: '''
 import 'database.tables.g.dart';
 
-Future<void> use() async => (await NotesTables.inMemory()).close();
+Future<void> use() async {
+  final tables = NotesTables();
+  await tables.initialize(isInMemory: true);
+  await tables.dispose();
+}
 ''',
       );
       final database = replayed(history: outcome.history!);

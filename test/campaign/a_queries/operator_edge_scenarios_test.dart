@@ -47,7 +47,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
   });
 
   tearDown(() => leases.release());

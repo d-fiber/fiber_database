@@ -124,7 +124,7 @@ void main() {
     setUp(() async {
       leases = LeaseTracker();
       folder = DatabaseFolder('library');
-      db = await openLibrary(leases: leases, database: await folder.open());
+      db = await initializeLibrary(leases: leases, database: await folder.open());
       authors = db.authors.all.insert([
         for (var index = 0; index < 500; index++)
           AuthorDraft(name: 'Author $index', address: LibrarySeed.addressIn('City ${index % 50}')),
@@ -267,7 +267,7 @@ void main() {
     test('the page cache holds 4 MiB, twice the default of SQLite, so that a '
         'large import does not spill pages to the file', () async {
       // Arrange
-      final db = await openLibrary(leases: leases);
+      final db = await initializeLibrary(leases: leases);
 
       // Act
       final size = db.database.select('PRAGMA cache_size').single.values.single;
@@ -287,7 +287,7 @@ void main() {
     test('its column is indexed, as the column of a related row is, so that a '
         'delete of the row it names does not read the whole table', () async {
       // Arrange
-      final stress = await openStress(leases: leases);
+      final stress = await initializeStress(leases: leases);
 
       // Act
       final indexed = {
@@ -303,7 +303,7 @@ void main() {
     test('deleting the rows they name beside twenty thousand rows stays '
         'under 2 s', () async {
       // Arrange
-      final stress = await openStress(leases: leases);
+      final stress = await initializeStress(leases: leases);
       stress.nodes.all.insert([for (var index = 0; index < 2000; index++) Node(id: 'n$index')]).orThrow();
       stress.leafs.all.insert([
         for (var index = 0; index < 20000; index++) LeafDraft(nodeId: 'n${index % 1000}'),

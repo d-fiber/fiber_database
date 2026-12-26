@@ -126,11 +126,11 @@ void main() {
         'ints, infinities, the smallest double, NUL and emoji, empty and '
         'binary bytes, far dates, nulls and converted values', () async {
       // Arrange
-      final source = await openStress(leases: leases);
+      final source = await initializeStress(leases: leases);
       fillStress(source);
       final export = _throughText(source.exportJson());
       leases.release();
-      final target = await openStress(leases: leases);
+      final target = await initializeStress(leases: leases);
 
       // Act
       final result = target.importJson(export);
@@ -157,12 +157,12 @@ void main() {
     test('keeps the embedded objects, the related rows and the order of '
         'each list, an item listed twice included', () async {
       // Arrange
-      final seed = await LibrarySeed.open(leases);
+      final seed = await LibrarySeed.seed(leases);
       seed.db.books.update(seed.miserables.copyWith(tags: [seed.classic, seed.novel, seed.classic]));
       final export = _throughText(seed.db.exportJson());
       final before = seed.db.books.all.order(column: (b) => b.id).get();
       leases.release();
-      final target = await openLibrary(leases: leases);
+      final target = await initializeLibrary(leases: leases);
 
       // Act
       final result = target.importJson(export);
@@ -185,10 +185,10 @@ void main() {
   group('an import', () {
     test('into tables that hold rows replaces them all, the lists included', () async {
       // Arrange
-      final empty = await openLibrary(leases: leases);
+      final empty = await initializeLibrary(leases: leases);
       final backup = empty.exportJson();
       leases.release();
-      final seed = await LibrarySeed.open(leases);
+      final seed = await LibrarySeed.seed(leases);
 
       // Act
       final result = seed.db.importJson(backup);
@@ -201,7 +201,7 @@ void main() {
 
     test('with one key twice in a table is refused and changes nothing', () async {
       // Arrange
-      final db = await openStress(leases: leases);
+      final db = await initializeStress(leases: leases);
       fillStress(db);
       final good = db.exportJson();
       final doubled = ModuleExport(
@@ -230,7 +230,7 @@ void main() {
     test('of a table merged into tables that hold rows writes the rows of '
         'the backup and keeps the others', () async {
       // Arrange
-      final db = await openStress(leases: leases);
+      final db = await initializeStress(leases: leases);
       fillStress(db);
       final backup = db.select.exportJson();
       db.select.insert(const Keyword(order: 2, group: 'kept'));
@@ -248,7 +248,7 @@ void main() {
   test('the JSON of a table of ten thousand rows stays near the size of '
       'its values, and goes through in well under a second', () async {
     // Arrange
-    final db = await openStress(leases: leases);
+    final db = await initializeStress(leases: leases);
     db.transaction(() {
       for (var index = 0; index < 10000; index++) {
         db.measures.insert(

@@ -49,7 +49,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLedger(leases);
+    db = await initializeLedger(leases);
   });
 
   tearDown(() => leases.release());
@@ -387,7 +387,7 @@ void main() {
     late Tag poem;
 
     setUp(() async {
-      library = await openLibrary(leases: leases);
+      library = await initializeLibrary(leases: leases);
       author = library.authors
           .insert(
             const AuthorDraft(

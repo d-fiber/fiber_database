@@ -57,8 +57,8 @@ import 'package:sqlite3/common.dart';
 /// or upgraded, and it gets a [DatabaseLease]. It releases the lease when
 /// it is disposed; the database closes when nobody holds one anymore.
 ///
-/// A package with `@Table` models calls the generated `<Package>Tables.open`
-/// instead, which does all of this for it.
+/// A package with `@Table` models builds the generated `<Package>Tables`
+/// and awaits its `initialize` instead, which does all of this for it.
 ///
 /// ```dart
 /// final lease = await Database.open(module: const CartModule());
@@ -83,7 +83,7 @@ extension type const Database._(Object _) {
   static final ObservableObjectOrNull<DatabaseRecovery> _recovery = ObservableObjectOrNull();
   static DatabaseKeyStore? _keys;
   static DatabaseConnection? _openConnection;
-  static Future<void>? _opening;
+  static Future<void>? _initializing;
   static int _pendingOpens = 0;
 
   /// The end of the last rotation asked for, so that each rotation starts
@@ -183,12 +183,12 @@ extension type const Database._(Object _) {
     bool isRecoveryAllowed = true,
     @visibleForTesting CommonDatabase? database,
     @visibleForTesting DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
-  }) => _opening ??= _open(
+  }) => _initializing ??= _initialize(
     database: database,
     keys: keys,
     isExcludedFromBackup: isExcludedFromBackup,
     isRecoveryAllowed: isRecoveryAllowed,
-  ).catchError(_forgetFailedOpening);
+  ).catchError(_forgetFailedInitialization);
 
   /// Opens the database if needed, brings the tables of [module] up to
   /// date, and returns its lease.
@@ -229,13 +229,14 @@ extension type const Database._(Object _) {
     }
   }
 
-  /// A lease of [module] on [database] with the key store [keys], for the
-  /// generated `inMemory` of the tables of a test.
+  /// A lease of [module], as [open] gives it, for the `initialize` of the
+  /// typed tables, which takes the [database], [keys] and [clock] of a
+  /// test.
   @internal
-  static Future<DatabaseLease> openInMemory({
+  static Future<DatabaseLease> openModule({
     required DatabaseModule module,
-    required CommonDatabase database,
-    required DatabaseKeyStore keys,
+    CommonDatabase? database,
+    DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
     DatabaseClock clock = systemClock,
   }) => open(module: module, database: database, keys: keys, clock: clock);
 
@@ -251,7 +252,7 @@ extension type const Database._(Object _) {
   /// releases its lease, and the database would stay open from one test to
   /// the next: the next [initialize] would do nothing, and the test would
   /// read the data of the one before. A lease taken before it throws a
-  /// [DatabaseLeaseReleasedError] when read, and releasing it does nothing.
+  /// [NotInitializedError] when read, and releasing it does nothing.
   ///
   /// ```dart
   /// tearDown(Database.reset);
@@ -259,7 +260,7 @@ extension type const Database._(Object _) {
   @visibleForTesting
   static void reset() {
     final connection = _connection;
-    _opening = null;
+    _initializing = null;
     _keys = null;
     _unsavedKey = null;
     if (connection == null) return;
@@ -275,7 +276,7 @@ extension type const Database._(Object _) {
   /// Prefer [open], which also opens the database. When a migration fails,
   /// none of the missing ones is kept and the data stays as it was.
   ///
-  /// Throws a [DatabaseNotInitializedError] while the database is not
+  /// Throws a [NotInitializedError] while the database is not
   /// open, a [DatabaseMigrationError] when a migration throws, a
   /// [DatabaseDowngradeError] when the database holds a newer version of
   /// [module], and a [DatabaseTransactionOpenError] when a migration is due
@@ -283,7 +284,7 @@ extension type const Database._(Object _) {
   ///
   /// [clock] replaces the time the tables read, in a test.
   static DatabaseLease lease(DatabaseModule module, {@visibleForTesting DatabaseClock clock = systemClock}) {
-    final connection = _connection ?? (throw DatabaseNotInitializedError());
+    final connection = _connection ?? (throw NotInitializedError(Database));
     ModuleVersions(connection.database).migrate(module);
     return DatabaseLease(module: module, connection: connection, clock: clock);
   }
@@ -291,14 +292,14 @@ extension type const Database._(Object _) {
   /// The version the open database holds of the module [name], 0 when it
   /// never ran a migration of it.
   ///
-  /// Throws a [DatabaseNotInitializedError] while the database is not
+  /// Throws a [NotInitializedError] while the database is not
   /// open.
   static int versionOf(ModuleName name) {
-    final connection = _connection ?? (throw DatabaseNotInitializedError());
+    final connection = _connection ?? (throw NotInitializedError(Database));
     return ModuleVersions(connection.database).versionOf(name);
   }
 
-  static Future<void> _open({
+  static Future<void> _initialize({
     required CommonDatabase? database,
     required DatabaseKeyStore keys,
     required bool isExcludedFromBackup,
@@ -340,11 +341,11 @@ extension type const Database._(Object _) {
   /// user scrolls.
   ///
   /// ```dart
-  /// db.notes.all.entireTable().delete();
+  /// db.notes.all.delete();
   /// final freed = Database.compact();
   /// ```
   ///
-  /// Throws a [DatabaseNotInitializedError] while the database is not
+  /// Throws a [NotInitializedError] while the database is not
   /// open, and a [DatabaseBusyError] inside a transaction.
   static int compact() {
     final database = _openDatabase('compact');
@@ -376,7 +377,7 @@ extension type const Database._(Object _) {
   /// await Database.rotateKey(DatabaseKey.generate());
   /// ```
   ///
-  /// Throws a [DatabaseNotInitializedError] while the database is not
+  /// Throws a [NotInitializedError] while the database is not
   /// open, a [DatabaseBusyError] inside a transaction or while another
   /// connection, such as a background isolate, holds the file, and a
   /// [DatabaseKeyUnavailableError] when the key store refuses the key.
@@ -427,7 +428,7 @@ extension type const Database._(Object _) {
 
   /// The open database, outside any transaction, for [operation].
   static CommonDatabase _openDatabase(String operation) {
-    final database = (_connection ?? (throw DatabaseNotInitializedError())).database;
+    final database = (_connection ?? (throw NotInitializedError(Database))).database;
     if (!database.autocommit) {
       throw DatabaseBusyError(operation: operation, reason: 'a transaction is open');
     }
@@ -440,8 +441,8 @@ extension type const Database._(Object _) {
   static bool _isWal(CommonDatabase database) =>
       '${database.select('PRAGMA journal_mode').rows.single.single}'.toLowerCase() == 'wal';
 
-  static Never _forgetFailedOpening(Object error, StackTrace stackTrace) {
-    _opening = null;
+  static Never _forgetFailedInitialization(Object error, StackTrace stackTrace) {
+    _initializing = null;
     Error.throwWithStackTrace(error, stackTrace);
   }
 
@@ -451,7 +452,7 @@ extension type const Database._(Object _) {
     final connection = _connection;
     if (connection == null || _pendingOpens > 0 || !connection.isUnused) return;
     _connection = null;
-    _opening = null;
+    _initializing = null;
     _unsavedKey = null;
     TableChanges.closeOf(connection.database);
     connection.database.close();

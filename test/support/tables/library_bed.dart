@@ -33,11 +33,12 @@ import 'package:sqlite3/sqlite3.dart';
 import '../scenario_support.dart';
 import 'library/database.tables.g.dart';
 
-/// Opens the tables of the module `library` on [database], a new database in
+/// Sets up the tables of the module `library` on [database], a new database in
 /// memory by default, or on the database already open, the lease kept by
 /// [leases].
-Future<LibraryTables> openLibrary({required LeaseTracker leases, CommonDatabase? database}) async {
-  final tables = await LibraryTables.open(database: database ?? sqlite3.openInMemory());
+Future<LibraryTables> initializeLibrary({required LeaseTracker leases, CommonDatabase? database}) async {
+  final tables = LibraryTables();
+  await tables.initialize(database: database ?? sqlite3.openInMemory());
   leases.track(tables.lease);
   return tables;
 }
