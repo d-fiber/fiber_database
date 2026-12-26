@@ -59,7 +59,7 @@ final class TableExtensionSection extends ModelSection {
         '${tables.generics(model)}> {',
       );
     if (reverses.isNotEmpty || links.isNotEmpty) {
-      code.writeln('  ${package.className} get _tables => owner as ${package.className};');
+      code.writeln('  ${package.className} get _tables => tables as ${package.className};');
     }
     for (final reverse in reverses) {
       final source = reverse.source;
@@ -105,7 +105,7 @@ final class TableExtensionSection extends ModelSection {
         )
         ..writeln(
           '  db.SearchQuery<$name, ${model.whereName}> search(String text) => '
-          'searchQuery(text);',
+          'matching(text);',
         );
     }
     code.writeln('}');

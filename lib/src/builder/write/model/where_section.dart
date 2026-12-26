@@ -54,7 +54,7 @@ final class WhereSection extends ModelSection {
       ..writeln('  $name(String alias) : super(db.ColumnScope(alias));')
       ..writeln()
       ..writeln('  @override')
-      ..writeln('  $name fresh() => $name(scope.alias);');
+      ..writeln('  $name fresh() => $name(columnScope.alias);');
     for (final reverse in reversesOf(package: package, target: model)) {
       final source = reverse.source;
       code
@@ -65,7 +65,7 @@ final class WhereSection extends ModelSection {
         )
         ..writeln(
           '  late final db.ReverseColumn<$name, ${source.whereName}, '
-          '${source.className}> ${reverse.name} = db.ReverseColumn(scope: scope, '
+          '${source.className}> ${reverse.name} = db.ReverseColumn(scope: columnScope, '
           'reverse: ${reverse.shapeNameOf(model)}, create: ${source.whereName}.new);',
         );
     }
