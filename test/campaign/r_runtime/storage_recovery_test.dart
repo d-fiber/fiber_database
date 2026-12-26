@@ -92,7 +92,10 @@ void main() {
       );
 
   List<String> aside() =>
-      [for (final entity in folder.directory.listSync()) entity.uri.pathSegments.last]
+      folder.directory
+          .listSync()
+          .map((entity) => entity.uri.pathSegments.last)
+          .toList()
           .where((name) => name.contains('.unreadable-'))
           .toList()
         ..sort();
@@ -254,11 +257,10 @@ void main() {
     const channel = MethodChannel('plugins.flutter.io/path_provider');
 
     setUp(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-        call,
-      ) async {
-        return call.method == 'getApplicationSupportDirectory' ? folder.directory.path : null;
-      }),
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'getApplicationSupportDirectory' ? folder.directory.path : null,
+      ),
     );
 
     tearDown(
@@ -289,6 +291,25 @@ void main() {
       expect(Database.recovery.value?.reason, DatabaseRecoveryReason.keyLost);
       expect(seen.last, Database.recovery.value);
       expect(aside(), isNotEmpty);
+    });
+
+    test('gives the app the file read, the file moved aside and the time, as a typed value', () async {
+      // Arrange
+      await writeSecret();
+      folder.keys.key = null;
+      final before = DateTime.now().toUtc();
+
+      // Act
+      final lease = await Database.open(module: notes(), keys: folder.keys);
+      lease.release();
+      final recovery = Database.recovery.value!;
+
+      // Assert
+      expect(recovery.path, folder.file.path);
+      expect(recovery.quarantined, startsWith('${folder.file.path}.unreadable-'));
+      expect(File(recovery.quarantined).existsSync(), isTrue);
+      expect(recovery.at.isBefore(before), isFalse);
+      expect(recovery.at.isUtc, isTrue);
     });
 
     test('marks the file out of the backups of macOS and iOS, unless the app '
@@ -449,7 +470,7 @@ void main() {
       ],
     );
 
-    void fill(CommonDatabase database, {String table = 'pages_rows'}) {
+    void fill({required CommonDatabase database, String table = 'pages_rows'}) {
       database.execute('BEGIN');
       for (var index = 0; index < 4000; index++) {
         database.execute('INSERT INTO $table VALUES (?)', ['row ' * 400]);
@@ -488,7 +509,7 @@ void main() {
       // Arrange
       final lease = await Database.open(module: pages(), database: await folder.open(), keys: folder.keys);
       addTearDown(lease.release);
-      fill(lease.database);
+      fill(database: lease.database);
       lease.database.execute('DELETE FROM pages_rows');
       final stopwatch = Stopwatch()..start();
 

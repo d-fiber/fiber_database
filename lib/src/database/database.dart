@@ -124,7 +124,7 @@ extension type const Database._(Object _) {
   /// Database.recovery.stream.listen((recovery) {
   ///   if (recovery != null) report('database reset: ${recovery.reason.name}');
   /// });
-  /// await Database.initialize();
+  /// await MyAppTables().initialize();
   /// ```
   ///
   /// A key store that fails for a moment is not a lost key: the key is read

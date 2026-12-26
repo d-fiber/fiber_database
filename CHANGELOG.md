@@ -45,6 +45,7 @@ Every read and write of a table names its rows with a selector, then says what t
 * `Selection`, `ListSelection` and `KeySelection`, the selections every query and every key of a table are. `ListSelection.of(query)` and `KeySelection.of(table.key(id))` make the selections a DAO hands out, whose `delete` throws a `DatabaseWriteRejectedError` when the table refuses it.
 * `table.key(id)`, a `KeyQuery`: `get`, `require`, `stream`, `count`, `exists`, `delete`, `update(values)`, `restore` and `purge` of the row of one key.
 * `table.keys(ids)`, `table.unique(pick)` with `save` and `merge`, `table.expired` with `purge`, `all.save(rows)` and `all.insert(drafts)`.
+* `DatabaseRecovery.path`, the database file that could not be read, next to `quarantined`, the file it was moved to. The package no longer writes the recovery to the console: `Database.recovery` carries it, for the app or fiber_log to report.
 * Requires `fiber_observable` 4.0.0, for `Initializable` and `NotInitializedError`.
 
 ## 2.0.1
