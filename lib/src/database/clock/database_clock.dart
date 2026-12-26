@@ -32,15 +32,16 @@
 /// trash.
 ///
 /// The app keeps the clock of the system, [systemClock]. A test gives its
-/// own to the generated `inMemory`, to check what happens a week later
-/// without waiting a week:
+/// own to the `initialize` of the generated tables, to check what happens
+/// a week later without waiting a week:
 ///
 /// ```dart
 /// var now = DateTime.utc(2026, 1, 1);
-/// final db = await NotesTables.inMemory(clock: () => now);
+/// final db = NotesTables();
+/// await db.initialize(isInMemory: true, clock: () => now);
 /// db.notes.insert(const NoteDraft(text: 'Buy milk'));
 /// now = now.add(const Duration(days: 8));
-/// db.notes.purgeExpired(); // the note, kept 7 days, is gone
+/// db.notes.expired.purge(); // the note, kept 7 days, is gone
 /// ```
 typedef DatabaseClock = DateTime Function();
 

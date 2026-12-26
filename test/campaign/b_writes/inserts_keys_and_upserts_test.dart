@@ -49,15 +49,15 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLedger(leases);
+    db = await initializeLedger(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
-  group('insertAll', () {
+  group('all.insert', () {
     test('of one draft answers one row', () {
       // Act
-      final rows = db.accounts.insertAll(const [AccountDraft(handle: 'a')]);
+      final rows = db.accounts.all.insert(const [AccountDraft(handle: 'a')]);
 
       // Assert
       expect(rows.orThrow().single.handle, 'a');
@@ -65,7 +65,7 @@ void main() {
 
     test('of ten thousand drafts answers them in order, with growing keys', () {
       // Act
-      final rows = db.accounts.insertAll([
+      final rows = db.accounts.all.insert([
         for (var index = 0; index < 10000; index++) AccountDraft(handle: 'a$index'),
       ]).orThrow();
 
@@ -81,7 +81,7 @@ void main() {
     test('keeps nothing when a draft in the middle breaks a rule, and runs '
         'no statement', () {
       // Act
-      final result = db.accounts.insertAll([
+      final result = db.accounts.all.insert([
         for (var index = 0; index < 10000; index++) AccountDraft(handle: 'a$index', credits: index == 5000 ? 11 : 0),
       ]);
       final next = accountOf(db: db, handle: 'next');
@@ -95,7 +95,7 @@ void main() {
     test('keeps nothing when a draft in the middle repeats a unique value of '
         'the same batch', () {
       // Act
-      final result = db.accounts.insertAll([
+      final result = db.accounts.all.insert([
         for (var index = 0; index < 10000; index++) AccountDraft(handle: index == 7000 ? 'a3' : 'a$index'),
       ]);
 
@@ -111,13 +111,13 @@ void main() {
       // Act
       db.transaction(() {
         accountOf(db: db, handle: 'kept');
-        result = db.accounts.insertAll(const [AccountDraft(handle: 'x'), AccountDraft(handle: 'kept')]);
+        result = db.accounts.all.insert(const [AccountDraft(handle: 'x'), AccountDraft(handle: 'kept')]);
         accountOf(db: db, handle: 'after');
       });
 
       // Assert
       expect(result, isA<Rejected<List<Account>>>());
-      expect([for (final row in db.accounts.order(column: (o) => o.id).get()) row.handle], ['kept', 'after']);
+      expect(db.accounts.order(column: (o) => o.id).get().map((row) => row.handle).toList(), ['kept', 'after']);
     });
   });
 
@@ -128,17 +128,17 @@ void main() {
       final ann = accountOf(db: db, handle: 'ann');
 
       // Act
-      final badges = db.badges.insertAll([
+      final badges = db.badges.all.insert([
         for (var index = 0; index < 1000; index++) BadgeDraft(account: ann, label: 'b$index'),
       ]).orThrow();
 
       // Assert
-      final ids = [for (final badge in badges) badge.id];
+      final ids = badges.map((badge) => badge.id).toList();
       expect(ids.toSet(), hasLength(1000));
       expect([...ids]..sort(), ids);
       expect(
-        [for (final badge in db.badges.order(column: (o) => o.id).get()) badge.label],
-        [for (final badge in badges) badge.label],
+        db.badges.order(column: (o) => o.id).get().map((badge) => badge.label).toList(),
+        badges.map((badge) => badge.label).toList(),
       );
     });
 
@@ -170,9 +170,9 @@ void main() {
       // Assert
       expect(now.weight, 1);
       expect(now.awardedAt.isBefore(before.subtract(const Duration(seconds: 1))), isFalse);
-      expect(db.badges.find(now.id)!.awardedAt, now.awardedAt);
+      expect(db.badges.key(now.id).get()!.awardedAt, now.awardedAt);
       expect(kept.awardedAt, given);
-      expect(db.badges.find(kept.id)!.weight, 4);
+      expect(db.badges.key(kept.id).get()!.weight, 4);
     });
   });
 
@@ -184,7 +184,7 @@ void main() {
       // Assert
       expect(ann.version, 1);
       expect(ann.createdAt, ann.updatedAt);
-      expect(db.accounts.find(ann.id)!.createdAt, ann.createdAt);
+      expect(db.accounts.key(ann.id).get()!.createdAt, ann.createdAt);
     });
 
     test('every write by key raises the version once and moves the time of '
@@ -194,63 +194,55 @@ void main() {
 
       // Act
       db.accounts.update(ann.copyWith(credits: 1)).orThrow();
-      db.accounts.updateByKey(key: ann.id, values: (o) => o.credits(2)).orThrow();
+      db.accounts.key(ann.id).update((o) => o.credits(2)).orThrow();
       db.accounts.where((o) => o.id.eq(ann.id)).update((o) => o.credits(3)).orThrow();
+      db.accounts.unique((o) => [o.handle]).save(const AccountDraft(handle: 'ann', credits: 4)).orThrow();
       db.accounts
-          .upsertBy(
-            draft: const AccountDraft(handle: 'ann', credits: 4),
-            onConflict: (o) => [o.handle],
-          )
+          .unique((o) => [o.handle])
+          .merge(const AccountDraft(handle: 'ann'), onUpdate: (o) => o.incrementCredits(1))
           .orThrow();
-      db.accounts
-          .mergeBy(
-            draft: const AccountDraft(handle: 'ann'),
-            onConflict: (o) => [o.handle],
-            onUpdate: (o) => o.incrementCredits(1),
-          )
-          .orThrow();
-      final read = db.accounts.find(ann.id)!;
-      db.accounts.upsert(read.copyWith(credits: 6)).orThrow();
+      final read = db.accounts.key(ann.id).get()!;
+      db.accounts.save(read.copyWith(credits: 6)).orThrow();
 
       // Assert
-      final last = db.accounts.find(ann.id)!;
+      final last = db.accounts.key(ann.id).get()!;
       expect(last.version, 7);
       expect(last.credits, 6);
       expect(last.createdAt, ann.createdAt);
       expect(last.updatedAt.isBefore(ann.updatedAt), isFalse);
     });
 
-    test('a stale model is rejected by update and upsert, and the row '
+    test('a stale model is rejected by update and save, and the row '
         'keeps what the newer write stored', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
-      db.accounts.updateByKey(key: ann.id, values: (o) => o.credits(5)).orThrow();
+      db.accounts.key(ann.id).update((o) => o.credits(5)).orThrow();
 
       // Act
       final updated = db.accounts.update(ann.copyWith(credits: 1));
-      final upserted = db.accounts.upsert(ann.copyWith(credits: 1));
+      final upserted = db.accounts.save(ann.copyWith(credits: 1));
 
       // Assert
       expect((updated as Rejected).conflict, WriteConflict.stale);
       expect((upserted as Rejected).conflict, WriteConflict.stale);
-      expect(db.accounts.find(ann.id)!.credits, 5);
+      expect(db.accounts.key(ann.id).get()!.credits, 5);
     });
 
-    test('updateByKey and a query update do not check the version: they '
+    test('key().update and a query update do not check the version: they '
         'write over any version and raise it', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
       db.accounts.update(ann.copyWith(credits: 1)).orThrow();
 
       // Act
-      final result = db.accounts.updateByKey(key: ann.id, values: (o) => o.credits(2));
+      final result = db.accounts.key(ann.id).update((o) => o.credits(2));
 
       // Assert
       expect(result.orThrow(), 1);
-      expect(db.accounts.find(ann.id)!.version, 3);
+      expect(db.accounts.key(ann.id).get()!.version, 3);
     });
 
-    test('an upsert of a model the table does not hold stores its version '
+    test('a save of a model the table does not hold stores its version '
         'and its time of insert as the model holds them', () {
       // Arrange
       final model = Account(
@@ -262,10 +254,10 @@ void main() {
       );
 
       // Act
-      final stored = db.accounts.upsert(model).orThrow();
+      final stored = db.accounts.save(model).orThrow();
 
       // Assert
-      final read = db.accounts.find(77)!;
+      final read = db.accounts.key(77).get()!;
       expect(stored.version, 9);
       expect(read.version, 9);
       expect(read.createdAt, DateTime.utc(2000));
@@ -278,7 +270,7 @@ void main() {
         'which orThrow throws', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
-      db.accounts.purge(ann.id).orThrow();
+      db.accounts.key(ann.id).purge().orThrow();
 
       // Act
       final result = db.accounts.update(ann.copyWith(credits: 1));
@@ -289,14 +281,14 @@ void main() {
       expect(result.orThrow, throwsA(isA<DatabaseWriteRejectedError>()));
     });
 
-    test('updateByKey, a filtered update and deleteEach of unknown keys '
+    test('key().update, a filtered update and keys().delete of unknown keys '
         'answer 0', () {
       // Act
-      final byKey = db.accounts.updateByKey(key: 9, values: (o) => o.credits(1));
+      final byKey = db.accounts.key(9).update((o) => o.credits(1));
       final byQuery = db.accounts.where((o) => o.id.eq(9)).update((o) => o.credits(1));
-      final deleted = db.accounts.deleteEach(const [9, 10, 11]);
-      final none = db.accounts.deleteEach(const []);
-      final purged = db.accounts.purge(9);
+      final deleted = db.accounts.keys(const [9, 10, 11]).delete();
+      final none = db.accounts.keys(const []).delete();
+      final purged = db.accounts.key(9).purge();
 
       // Assert
       expect(byKey.orThrow(), 0);
@@ -307,30 +299,22 @@ void main() {
     });
   });
 
-  group('upsertBy and mergeBy', () {
+  group('unique().save and unique().merge', () {
     test('a column that no unique index covers alone throws, and so does a '
         'unique column with another', () {
       // Act and assert
       expect(
-        () => db.accounts.upsertBy(
-          draft: const AccountDraft(handle: 'a'),
-          onConflict: (o) => [o.credits],
-        ),
+        () => db.accounts.unique((o) => [o.credits]).save(const AccountDraft(handle: 'a')),
         throwsA(isA<DatabaseNotUniqueError>()),
       );
       expect(
-        () => db.accounts.upsertBy(
-          draft: const AccountDraft(handle: 'a'),
-          onConflict: (o) => [o.handle, o.credits],
-        ),
+        () => db.accounts.unique((o) => [o.handle, o.credits]).save(const AccountDraft(handle: 'a')),
         throwsA(isA<DatabaseNotUniqueError>()),
       );
       expect(
-        () => db.accounts.mergeBy(
-          draft: const AccountDraft(handle: 'a'),
-          onConflict: (o) => [o.credits],
-          onUpdate: (o) => o.incrementCredits(1),
-        ),
+        () => db.accounts
+            .unique((o) => [o.credits])
+            .merge(const AccountDraft(handle: 'a'), onUpdate: (o) => o.incrementCredits(1)),
         throwsA(isA<DatabaseNotUniqueError>()),
       );
       expect(db.accounts.all.count(), 0);
@@ -344,39 +328,29 @@ void main() {
 
       // Act
       final second = db.badges
-          .upsertBy(
-            draft: BadgeDraft(account: ann, label: 'gold', weight: 5),
-            onConflict: (o) => [o.label, o.account.id],
-          )
+          .unique((o) => [o.label, o.account.id])
+          .save(BadgeDraft(account: ann, label: 'gold', weight: 5))
           .orThrow();
 
       // Assert
       expect(second.id, first.id);
       expect(db.badges.all.count(), 1);
-      expect(db.badges.find(first.id)!.weight, 5);
+      expect(db.badges.key(first.id).get()!.weight, 5);
     });
 
-    test('mergeBy of a composite key counts up, and the first write inserts '
+    test('unique().merge of a composite key counts up, and the first write inserts '
         'the draft', () {
       // Arrange
       final draft = Slot(device: 'd', slot: 2, level: 5, updatedAt: DateTime.utc(2000));
 
       // Act
-      final inserted = db.slots.mergeBy(
-        draft: draft,
-        onConflict: (o) => [o.device, o.slot],
-        onUpdate: (o) => o.incrementLevel(3),
-      );
-      final merged = db.slots.mergeBy(
-        draft: draft,
-        onConflict: (o) => [o.slot, o.device],
-        onUpdate: (o) => o.incrementLevel(3),
-      );
+      final inserted = db.slots.unique((o) => [o.device, o.slot]).merge(draft, onUpdate: (o) => o.incrementLevel(3));
+      final merged = db.slots.unique((o) => [o.slot, o.device]).merge(draft, onUpdate: (o) => o.incrementLevel(3));
 
       // Assert
       expect(inserted.orThrow(), 1);
       expect(merged.orThrow(), 1);
-      expect(db.slots.find(const SlotKey(device: 'd', slot: 2))!.level, 8);
+      expect(db.slots.key(const SlotKey(device: 'd', slot: 2)).get()!.level, 8);
     });
 
     test('a related row that is not stored is rejected as a foreign key, and '
@@ -391,15 +365,13 @@ void main() {
       );
 
       // Act
-      final upserted = db.badges.upsertBy(
-        draft: BadgeDraft(account: ghost, label: 'x'),
-        onConflict: (o) => [o.account.id, o.label],
-      );
-      final merged = db.badges.mergeBy(
-        draft: BadgeDraft(account: ghost, label: 'x'),
-        onConflict: (o) => [o.account.id, o.label],
-        onUpdate: (o) => o.incrementWeight(1),
-      );
+      final upserted = db.badges.unique((o) => [o.account.id, o.label]).save(BadgeDraft(account: ghost, label: 'x'));
+      final merged = db.badges
+          .unique((o) => [o.account.id, o.label])
+          .merge(
+            BadgeDraft(account: ghost, label: 'x'),
+            onUpdate: (o) => o.incrementWeight(1),
+          );
 
       // Assert
       expect((upserted as Rejected).conflict, WriteConflict.foreignKey);
@@ -408,14 +380,14 @@ void main() {
     });
   });
 
-  group('upsertBy of a model with a list', () {
+  group('unique().save of a model with a list', () {
     late LibraryTables library;
     late Author author;
     late Tag novel;
     late Tag poem;
 
     setUp(() async {
-      library = await openLibrary(leases: leases);
+      library = await initializeLibrary(leases: leases);
       author = library.authors
           .insert(
             const AuthorDraft(
@@ -434,16 +406,14 @@ void main() {
 
       // Act
       library.books
-          .upsertBy(
-            draft: BookDraft(title: 'B', author: author, isbn: '1', tags: [poem, novel]),
-            onConflict: (o) => [o.isbn],
-          )
+          .unique((o) => [o.isbn])
+          .save(BookDraft(title: 'B', author: author, isbn: '1', tags: [poem, novel]))
           .orThrow();
 
       // Assert
-      final read = library.books.find(book.id)!;
+      final read = library.books.key(book.id).get()!;
       expect(read.title, 'B');
-      expect([for (final tag in read.tags) tag.label], ['poem', 'novel']);
+      expect(read.tags.map((tag) => tag.label).toList(), ['poem', 'novel']);
     });
 
     test('with a tag that is not stored, keeps the row and its list as they '
@@ -453,24 +423,23 @@ void main() {
       const ghost = Tag(id: 404, label: 'ghost');
 
       // Act
-      final result = library.books.upsertBy(
-        draft: BookDraft(title: 'B', author: author, isbn: '1', tags: [poem, ghost]),
-        onConflict: (o) => [o.isbn],
-      );
+      final result = library.books
+          .unique((o) => [o.isbn])
+          .save(BookDraft(title: 'B', author: author, isbn: '1', tags: [poem, ghost]));
 
       // Assert
       expect((result as Rejected).conflict, WriteConflict.foreignKey);
-      final read = library.books.find(book.id)!;
+      final read = library.books.key(book.id).get()!;
       expect(read.title, 'A');
-      expect([for (final tag in read.tags) tag.label], ['novel']);
+      expect(read.tags.map((tag) => tag.label).toList(), ['novel']);
     });
 
-    test('mergeBy writes no list, even for a new row', () {
+    test('unique().merge writes no list, even for a new row', () {
       // Act
       library.books
-          .mergeBy(
-            draft: BookDraft(title: 'A', author: author, isbn: '9', tags: [novel]),
-            onConflict: (o) => [o.isbn],
+          .unique((o) => [o.isbn])
+          .merge(
+            BookDraft(title: 'A', author: author, isbn: '9', tags: [novel]),
             onUpdate: (o) => o.incrementPages(1),
           )
           .orThrow();
@@ -490,14 +459,14 @@ void main() {
 
       // Assert
       expect((result as Rejected).conflict, WriteConflict.foreignKey);
-      final read = library.books.find(book.id)!;
+      final read = library.books.key(book.id).get()!;
       expect(read.title, 'A');
       expect(read.tags.single.label, 'novel');
     });
   });
 
   group('composite keys without row id', () {
-    test('find, update, upsert and deleteEach take the key class', () {
+    test('key().get, update, save and keys().delete take the key class', () {
       // Arrange
       final at = DateTime.utc(2000);
       db.slots.insert(Slot(device: 'd', slot: 1, updatedAt: at)).orThrow();
@@ -505,32 +474,32 @@ void main() {
 
       // Act
       final updated = db.slots.update(Slot(device: 'd', slot: 1, level: 3, updatedAt: at));
-      final upserted = db.slots.upsert(Slot(device: 'e', slot: 1, updatedAt: at));
+      final upserted = db.slots.save(Slot(device: 'e', slot: 1, updatedAt: at));
       final taken = db.slots.insert(Slot(device: 'd', slot: 2, updatedAt: at));
-      final deleted = db.slots.deleteEach(const [SlotKey(device: 'd', slot: 2), SlotKey(device: 'x', slot: 2)]);
+      final deleted = db.slots.keys(const [SlotKey(device: 'd', slot: 2), SlotKey(device: 'x', slot: 2)]).delete();
 
       // Assert
       expect(updated.orThrow(), 1);
       expect(upserted, isA<Written<Slot>>());
       expect((taken as Rejected).conflict, WriteConflict.primaryKey);
       expect(deleted.orThrow(), 1);
-      expect(db.slots.find(const SlotKey(device: 'd', slot: 1))!.level, 3);
+      expect(db.slots.key(const SlotKey(device: 'd', slot: 1)).get()!.level, 3);
       expect(db.slots.all.count(), 2);
     });
 
-    test('deleteEach of ten thousand keys of two columns deletes them all, '
+    test('keys().delete of ten thousand keys of two columns deletes them all, '
         'in chunks, all or none', () {
       // Arrange
       final at = DateTime.utc(2000);
-      db.slots.insertAll([
+      db.slots.all.insert([
         for (var index = 0; index < 10000; index++) Slot(device: 'd${index % 7}', slot: index, updatedAt: at),
       ]).orThrow();
 
       // Act
-      final deleted = db.slots.deleteEach([
+      final deleted = db.slots.keys([
         for (var index = 0; index < 10000; index++) SlotKey(device: 'd${index % 7}', slot: index),
         const SlotKey(device: 'none', slot: 1),
-      ]);
+      ]).delete();
 
       // Assert
       expect(deleted.orThrow(), 10000);

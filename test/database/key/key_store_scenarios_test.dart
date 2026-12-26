@@ -39,10 +39,10 @@ final class _WriteRefusingKeyStore implements DatabaseKeyStore {
   _WriteRefusingKeyStore();
 
   @override
-  Future<DatabaseKey?> read() async => null;
+  Future<DatabaseKey?> get() async => null;
 
   @override
-  Future<void> write(DatabaseKey key) async => throw StateError('Locked.');
+  Future<void> save(DatabaseKey key) async => throw StateError('Locked.');
 
   @override
   Future<void> delete() async => throw StateError('Locked.');

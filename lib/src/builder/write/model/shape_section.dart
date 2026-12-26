@@ -54,12 +54,12 @@ final class ShapeSection extends ModelSection {
         'db.TableShape(',
       )
       ..writeln("  name: '${model.tableIn(package.module)}',")
-      ..writeln('  columns: ${quoted([for (final column in own) column.schema.name])},')
+      ..writeln('  columns: ${quoted(own.map((column) => column.schema.name).toList())},')
       ..writeln("  key: '${table.keyColumns.first.name}',")
       ..writeln('  keyGeneration: db.KeyGeneration.${model.keyGeneration.name},')
       ..writeln('  draftColumns: ${quoted(_draftColumns(model))},');
     if (model.isKeyComposite) {
-      code.writeln('  keyColumns: ${quoted([for (final column in table.keyColumns) column.name])},');
+      code.writeln('  keyColumns: ${quoted(table.keyColumns.map((column) => column.name).toList())},');
     }
     for (final stamp in Stamp.values) {
       if (model.stampField(stamp) case final field?) {
@@ -88,7 +88,7 @@ final class ShapeSection extends ModelSection {
         if (column.isUnique) [column.name],
       for (final group in table.indexGroups)
         if (group.isUnique) group.columns,
-      if (model.isKeyComposite) [for (final column in table.keyColumns) column.name],
+      if (model.isKeyComposite) table.keyColumns.map((column) => column.name).toList(),
     ];
     if (unique.isNotEmpty) {
       code.writeln('  uniqueGroups: [${unique.map(quoted).join(', ')}],');
@@ -127,7 +127,7 @@ final class ShapeSection extends ModelSection {
     if (model.lists.isNotEmpty) {
       code.writeln('  lists: [${model.lists.map(model.listShapeName).join(', ')}],');
     }
-    final ownLists = {for (final list in model.lists) model.listTableIn(module: package.module, field: list)};
+    final ownLists = model.lists.map((list) => model.listTableIn(module: package.module, field: list)).toSet();
     final cascades = [
       for (final name in tables.columns.cascadesOf(table.name))
         if (!ownLists.contains(name)) name,
@@ -190,10 +190,10 @@ final class ShapeSection extends ModelSection {
   }
 
   /// The columns a draft of [model] writes, in order.
-  List<String> _draftColumns(ModelSpec model) => [
-    for (final column in tables.columns.ofFields(fields: model.draftFields, prefix: '', receiver: 'value'))
-      column.schema.name,
-  ];
+  List<String> _draftColumns(ModelSpec model) => tables.columns
+      .ofFields(fields: model.draftFields, prefix: '', receiver: 'value')
+      .map((column) => column.schema.name)
+      .toList();
 
   static String _columnRule({required _ValueColumn column, required String rule}) =>
       "db.ColumnRule(column: '${column.column}', "

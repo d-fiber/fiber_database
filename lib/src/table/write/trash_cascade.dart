@@ -240,10 +240,10 @@ final class TrashCascade {
   bool _hasColumn({required String table, required String column}) =>
       _database.select('SELECT 1 FROM pragma_table_info(?) WHERE name = ?', [table, column]).isNotEmpty;
 
-  List<String> _primaryKeyOf(String table) => [
-    for (final row in _database.select('SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk', [table]))
-      row['name'] as String,
-  ];
+  List<String> _primaryKeyOf(String table) => _database
+      .select('SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk', [table])
+      .map((row) => row['name'] as String)
+      .toList();
 
   _Identity _identityOf(String table) {
     _refresh();

@@ -83,13 +83,13 @@ final class ColumnSchema {
 
   /// The definition of this column in a `CREATE TABLE` or an
   /// `ALTER TABLE ... ADD COLUMN`.
-  String get definition => _definition(isWithKey: true);
+  String get definition => _definition(true);
 
   /// The definition of this column in a table whose primary key holds
   /// several columns, declared by the table rather than by its columns.
-  String get definitionWithoutKey => _definition(isWithKey: false);
+  String get definitionWithoutKey => _definition(false);
 
-  String _definition({required bool isWithKey}) {
+  String _definition(bool isWithKey) {
     final parts = [sqlIdentifier.quote(name), sqlType.sql];
     if (isWithKey && isPrimary && isAutoIncrement) {
       parts.add('PRIMARY KEY AUTOINCREMENT');

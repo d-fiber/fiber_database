@@ -48,9 +48,9 @@ import '../../support/test_module.dart';
 /// only a change of order of magnitude fails them.
 void main() {
   Duration time(void Function() work) {
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
     work();
-    return watch.elapsed;
+    return stopwatch.elapsed;
   }
 
   group('the start of the app', () {
@@ -124,16 +124,16 @@ void main() {
     setUp(() async {
       leases = LeaseTracker();
       folder = DatabaseFolder('library');
-      db = await openLibrary(leases: leases, database: await folder.open());
-      authors = db.authors.insertAll([
+      db = await initializeLibrary(leases: leases, database: await folder.open());
+      authors = db.authors.all.insert([
         for (var index = 0; index < 500; index++)
           AuthorDraft(name: 'Author $index', address: LibrarySeed.addressIn('City ${index % 50}')),
       ]).orThrow();
-      tags = db.tags.insertAll([for (var index = 0; index < 50; index++) TagDraft('tag $index')]).orThrow();
+      tags = db.tags.all.insert([for (var index = 0; index < 50; index++) TagDraft('tag $index')]).orThrow();
     });
 
     tearDown(() {
-      leases.releaseAll();
+      leases.release();
       folder.delete();
     });
 
@@ -155,7 +155,7 @@ void main() {
       final rows = drafts(100000);
 
       // Act
-      final elapsed = time(() => db.books.insertAll(rows).orThrow());
+      final elapsed = time(() => db.books.all.insert(rows).orThrow());
 
       // Assert
       expect(elapsed, lessThan(const Duration(seconds: 30)));
@@ -164,13 +164,13 @@ void main() {
 
     test('a thousand finds of a book with its tags take under 1 s', () {
       // Arrange
-      final ids = [for (final book in db.books.insertAll(drafts(1000)).orThrow()) book.id];
+      final ids = db.books.all.insert(drafts(1000)).orThrow().map((book) => book.id).toList();
 
       // Act
       final found = <Book>[];
       final elapsed = time(() {
         for (final id in ids) {
-          found.add(db.books.find(id)!);
+          found.add(db.books.key(id).get()!);
         }
       });
 
@@ -182,7 +182,7 @@ void main() {
     test('a thousand counts and a thousand first rows by an index take '
         'under 2 s', () {
       // Arrange
-      db.books.insertAll(drafts(10000)).orThrow();
+      db.books.all.insert(drafts(10000)).orThrow();
 
       // Act
       var counted = 0;
@@ -205,7 +205,7 @@ void main() {
     test('ten thousand books with their authors and tags are read in under '
         '3 s, and their pages of fifty in under 5 s', () {
       // Arrange
-      db.books.insertAll(drafts(10000)).orThrow();
+      db.books.all.insert(drafts(10000)).orThrow();
 
       // Act
       late List<Book> read;
@@ -230,7 +230,7 @@ void main() {
     test('a write read again by two hundred streams takes under 2 s, and a '
         'write of another table reads none of them again', () async {
       // Arrange
-      db.books.insertAll(drafts(1000)).orThrow();
+      db.books.all.insert(drafts(1000)).orThrow();
       final events = List.filled(200, 0);
       final subscriptions = [
         for (var index = 0; index < 200; index++)
@@ -239,16 +239,16 @@ void main() {
       await pumpEventQueue();
 
       // Act
-      final watch = Stopwatch()..start();
+      final stopwatch = Stopwatch()..start();
       db.authors.insert(AuthorDraft(name: 'New', address: LibrarySeed.addressIn('Here')));
       await pumpEventQueue();
-      watch.stop();
+      stopwatch.stop();
       final afterRelated = [...events];
       db.loans.insert(LoanDraft(isbn: 'isbn 1', at: DateTime.utc(2026)));
       await pumpEventQueue();
 
       // Assert
-      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 2)));
       expect(afterRelated, everyElement(2));
       expect(events, everyElement(2));
       for (final subscription in subscriptions) {
@@ -262,12 +262,12 @@ void main() {
 
     setUp(() => leases = LeaseTracker());
 
-    tearDown(() => leases.releaseAll());
+    tearDown(() => leases.release());
 
     test('the page cache holds 4 MiB, twice the default of SQLite, so that a '
         'large import does not spill pages to the file', () async {
       // Arrange
-      final db = await openLibrary(leases: leases);
+      final db = await initializeLibrary(leases: leases);
 
       // Act
       final size = db.database.select('PRAGMA cache_size').single.values.single;
@@ -282,12 +282,12 @@ void main() {
 
     setUp(() => leases = LeaseTracker());
 
-    tearDown(() => leases.releaseAll());
+    tearDown(() => leases.release());
 
     test('its column is indexed, as the column of a related row is, so that a '
         'delete of the row it names does not read the whole table', () async {
       // Arrange
-      final stress = await openStress(leases: leases);
+      final stress = await initializeStress(leases: leases);
 
       // Act
       final indexed = {
@@ -303,16 +303,16 @@ void main() {
     test('deleting the rows they name beside twenty thousand rows stays '
         'under 2 s', () async {
       // Arrange
-      final stress = await openStress(leases: leases);
-      stress.nodes.insertAll([for (var index = 0; index < 2000; index++) Node(id: 'n$index')]).orThrow();
-      stress.leafs.insertAll([
+      final stress = await initializeStress(leases: leases);
+      stress.nodes.all.insert([for (var index = 0; index < 2000; index++) Node(id: 'n$index')]).orThrow();
+      stress.leafs.all.insert([
         for (var index = 0; index < 20000; index++) LeafDraft(nodeId: 'n${index % 1000}'),
       ]).orThrow();
 
       // Act
       final elapsed = time(() {
         for (var index = 1000; index < 1500; index++) {
-          stress.nodes.deleteEach(['n$index']);
+          stress.nodes.keys(['n$index']).delete();
         }
       });
 

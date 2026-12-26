@@ -48,15 +48,15 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    seed = await LibrarySeed.open(leases);
+    seed = await LibrarySeed.seed(leases);
     db = seed.db;
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
-  List<String> titles(List<Book> books) => [for (final book in books) book.title];
+  List<String> titles(List<Book> books) => books.map((book) => book.title).toList();
 
-  List<String> labels(Book? book) => [for (final tag in book?.tags ?? const <Tag>[]) tag.label];
+  List<String> labels(Book? book) => (book?.tags ?? const <Tag>[]).map((tag) => tag.label).toList();
 
   int links() => countRows(database: db.database, table: 'library_books_tags');
 
@@ -67,7 +67,7 @@ void main() {
       final id = seed.miserables.id;
 
       // Act
-      final book = db.books.find(id);
+      final book = db.books.key(id).get();
 
       // Assert
       expect(book?.author.name, 'Victor Hugo');
@@ -83,8 +83,8 @@ void main() {
       final ids = [seed.notreDame.id, seed.indiana.id];
 
       // Act
-      final books = [for (final id in ids) db.books.find(id)];
-      final anonymous = db.authors.find(seed.anonymous.id);
+      final books = ids.map((id) => db.books.key(id).get()).toList();
+      final anonymous = db.authors.key(seed.anonymous.id).get();
 
       // Assert
       expect(books[0]?.coauthor?.name, 'George Sand');
@@ -96,7 +96,7 @@ void main() {
     test('a read costs one statement plus one per list, whatever the number '
         'of rows', () {
       // Arrange
-      db.books.insertAll([
+      db.books.all.insert([
         for (var index = 0; index < 50; index++)
           BookDraft(title: 'Book $index', author: seed.sand, coauthor: seed.hugo, tags: [seed.poetry, seed.novel]),
       ]);
@@ -104,7 +104,7 @@ void main() {
       // Act
       late final List<Book> books;
       final statements = statementsDuring(database: db.database, action: () => books = db.books.all.get());
-      final single = statementsDuring(database: db.database, action: () => db.books.find(seed.miserables.id));
+      final single = statementsDuring(database: db.database, action: () => db.books.key(seed.miserables.id).get());
 
       // Assert
       expect(books, hasLength(54));
@@ -123,7 +123,7 @@ void main() {
 
       // Assert
       expect(statements, hasLength(1));
-      expect([for (final book in books) book.tags], everyElement(isEmpty));
+      expect(books.map((book) => book.tags).toList(), everyElement(isEmpty));
       expect(books.first.author.name, 'Victor Hugo');
     });
 
@@ -139,13 +139,13 @@ void main() {
 
       // Act
       final author = db.authors.insert(const AuthorDraft(name: 'Juliette', address: address)).orThrow();
-      final read = db.authors.find(author.id);
+      final read = db.authors.key(author.id).get();
 
       // Assert
       expect(read?.address.street, '6 place des Vosges');
       expect(read?.address.zip, '75004');
       expect(read?.address.geo.lng, 2.36);
-      expect(db.authors.find(seed.hugo.id)?.address.zip, isNull);
+      expect(db.authors.key(seed.hugo.id).get()?.address.zip, isNull);
     });
 
     test('an item listed twice keeps both of its places', () {
@@ -156,7 +156,7 @@ void main() {
       final book = db.books.insert(draft).orThrow();
 
       // Assert
-      expect(labels(db.books.find(book.id)), ['novel', 'poetry', 'novel']);
+      expect(labels(db.books.key(book.id).get()), ['novel', 'poetry', 'novel']);
     });
   });
 
@@ -199,7 +199,7 @@ void main() {
 
       // Assert
       expect(french, 4);
-      expect([for (final author in parisians) author.name], ['Victor Hugo']);
+      expect(parisians.map((author) => author.name).toList(), ['Victor Hugo']);
       expect(titles(byCity), ['Indiana']);
     });
 
@@ -257,9 +257,9 @@ void main() {
 
       // Assert
       expect(updated.orThrow(), 1);
-      expect(db.books.find(seed.indiana.id)?.pages, 10);
+      expect(db.books.key(seed.indiana.id).get()?.pages, 10);
       expect(deleted.orThrow(), 1);
-      expect(db.books.find(seed.contemplations.id), isNull);
+      expect(db.books.key(seed.contemplations.id).get(), isNull);
       expect(links(), before - 1);
     });
   });
@@ -339,25 +339,25 @@ void main() {
       final count = db.books.update(changed).orThrow();
 
       // Assert
-      final read = db.books.find(seed.miserables.id);
+      final read = db.books.key(seed.miserables.id).get();
       expect(count, 1);
       expect(read?.author.name, 'George Sand');
       expect(labels(read), ['classic', 'poetry']);
       expect(links(), 4);
     });
 
-    test('an upsert writes a new book with its list, and replaces the list '
+    test('a save writes a new book with its list, and replaces the list '
         'of a stored one', () {
       // Arrange
       final replaced = Book(id: seed.notreDame.id, title: 'Notre-Dame', author: seed.hugo, tags: [seed.poetry]);
 
       // Act
-      final stored = db.books.upsert(replaced).orThrow();
+      final stored = db.books.save(replaced).orThrow();
 
       // Assert
       expect(stored.title, 'Notre-Dame');
-      expect(labels(db.books.find(seed.notreDame.id)), ['poetry']);
-      expect(db.books.find(seed.notreDame.id)?.coauthor, isNull);
+      expect(labels(db.books.key(seed.notreDame.id).get()), ['poetry']);
+      expect(db.books.key(seed.notreDame.id).get()?.coauthor, isNull);
     });
 
     test('a typed update sets a related row and an embedded object', () {
@@ -369,8 +369,8 @@ void main() {
       db.authors.where((a) => a.id.eq(seed.hugo.id)).update((o) => o.address(address)..country(null));
 
       // Assert
-      expect(db.books.find(seed.indiana.id)?.coauthor?.name, 'Anonymous');
-      final hugo = db.authors.find(seed.hugo.id);
+      expect(db.books.key(seed.indiana.id).get()?.coauthor?.name, 'Anonymous');
+      final hugo = db.authors.key(seed.hugo.id).get();
       expect(hugo?.address.city, 'Guernesey');
       expect(hugo?.country, isNull);
     });
@@ -381,15 +381,15 @@ void main() {
       final before = links();
 
       // Act
-      final author = db.authors.delete(seed.sand);
-      final book = db.books.delete(seed.miserables);
+      final author = db.authors.key(seed.sand.id).delete();
+      final book = db.books.key(seed.miserables.id).delete();
 
       // Assert
       expect(
         author,
         isA<Rejected<int>>().having((rejected) => rejected.conflict, 'conflict', WriteConflict.foreignKey),
       );
-      expect(db.authors.find(seed.sand.id), isNotNull);
+      expect(db.authors.key(seed.sand.id).get(), isNotNull);
       expect(book.orThrow(), 1);
       expect(links(), before - 2);
     });
@@ -400,14 +400,14 @@ void main() {
       final tag = seed.classic;
 
       // Act
-      final deleted = db.tags.delete(tag);
+      final deleted = db.tags.key(tag.id).delete();
 
       // Assert
       expect(deleted.orThrow(), 1);
-      expect(labels(db.books.find(seed.miserables.id)), ['novel']);
+      expect(labels(db.books.key(seed.miserables.id).get()), ['novel']);
     });
 
-    test('insertAll keeps every book and every list, or none of them', () {
+    test('all.insert keeps every book and every list, or none of them', () {
       // Arrange
       final drafts = [
         BookDraft(title: 'One', author: seed.hugo, tags: [seed.novel]),
@@ -420,7 +420,7 @@ void main() {
       final before = links();
 
       // Act
-      final result = db.books.insertAll(drafts);
+      final result = db.books.all.insert(drafts);
 
       // Assert
       expect(result, isA<Rejected<List<Book>>>());
@@ -445,14 +445,14 @@ void main() {
     });
   });
 
-  group('watch', () {
-    test('a watch of the books reads again when an author is renamed', () async {
+  group('stream', () {
+    test('a stream of the books reads again when an author is renamed', () async {
       // Arrange
       final names = <List<String>>[];
       final subscription = db.books
           .where((b) => b.id.eq(seed.indiana.id))
           .stream()
-          .listen((books) => names.add([for (final book in books) book.author.name]));
+          .listen((books) => names.add(books.map((book) => book.author.name).toList()));
       await pumpEventQueue();
 
       // Act
@@ -467,7 +467,7 @@ void main() {
       ]);
     });
 
-    test('a watch of the books reads again when a tag changes, once for the '
+    test('a stream of the books reads again when a tag changes, once for the '
         'writes of one run', () async {
       // Arrange
       final seen = <List<String>>[];

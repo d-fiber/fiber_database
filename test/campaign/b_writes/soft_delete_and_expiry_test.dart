@@ -42,21 +42,21 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLedger(leases);
+    db = await initializeLedger(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('soft delete', () {
     test('a trashed row frees its unique value: a new row takes it, and '
         'the restore of the trashed one is then rejected, naming the field', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
       final free = db.accounts.insert(const AccountDraft(handle: 'ann'));
-      final restored = db.accounts.restore(ann.id);
+      final restored = db.accounts.key(ann.id).restore();
 
       // Assert
       expect(free, isA<Written<Account>>());
@@ -72,12 +72,12 @@ void main() {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
       final bob = accountOf(db: db, handle: 'bob');
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
-      final again = db.accounts.delete(ann);
-      final live = db.accounts.restore(bob.id);
-      final missing = db.accounts.restore(404);
+      final again = db.accounts.key(ann.id).delete();
+      final live = db.accounts.key(bob.id).restore();
+      final missing = db.accounts.key(404).restore();
 
       // Assert
       expect(again.orThrow(), 0);
@@ -90,25 +90,25 @@ void main() {
         'times as they were', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann', credits: 3);
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
-      db.accounts.restore(ann.id).orThrow();
+      db.accounts.key(ann.id).restore().orThrow();
 
       // Assert
-      final read = db.accounts.find(ann.id)!;
+      final read = db.accounts.key(ann.id).get()!;
       expect(read.credits, 3);
       expect(read.version, ann.version);
       expect(read.updatedAt, ann.updatedAt);
     });
 
-    test('updateByKey and a query update leave a trashed row alone', () {
+    test('key().update and a query update leave a trashed row alone', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
-      final byKey = db.accounts.updateByKey(key: ann.id, values: (o) => o.credits(5));
+      final byKey = db.accounts.key(ann.id).update((o) => o.credits(5));
       final byQuery = db.accounts.where((o) => o.id.eq(ann.id)).update((o) => o.credits(5));
 
       // Assert
@@ -121,7 +121,7 @@ void main() {
         'rejected as missing', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
       final result = db.accounts.update(ann.copyWith(credits: 5));
@@ -135,7 +135,7 @@ void main() {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
       accountOf(db: db, handle: 'bob');
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
       final updated = db.accounts.trashed.update((o) => o.credits(4));
@@ -147,55 +147,49 @@ void main() {
       expect(rowsIn(db: db, table: 'ledger_accounts'), 1);
     });
 
-    test('an upsertBy by a unique field over a trashed row inserts a new '
+    test('a unique().save by a unique field over a trashed row inserts a new '
         'live row, and the trashed one stays in the trash', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
-      final result = db.accounts.upsertBy(
-        draft: const AccountDraft(handle: 'ann', credits: 7),
-        onConflict: (o) => [o.handle],
-      );
+      final result = db.accounts.unique((o) => [o.handle]).save(const AccountDraft(handle: 'ann', credits: 7));
 
       // Assert
       final fresh = result.orThrow();
       expect(fresh.id, isNot(ann.id));
-      expect(db.accounts.find(fresh.id)?.credits, 7);
+      expect(db.accounts.key(fresh.id).get()?.credits, 7);
       expect(db.accounts.trashed.count(), 1);
       expect(db.accounts.trashed.first()?.id, ann.id);
-      expect(db.accounts.find(ann.id), isNull);
+      expect(db.accounts.key(ann.id).get(), isNull);
     });
 
-    test('an upsert of the model of a trashed row brings it back, since the '
+    test('a save of the model of a trashed row brings it back, since the '
         'primary key is not partial', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann');
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
-      final result = db.accounts.upsert(ann.copyWith(credits: 2));
+      final result = db.accounts.save(ann.copyWith(credits: 2));
 
       // Assert
       expect(result, isA<Written<Account>>());
-      expect(db.accounts.find(ann.id)?.credits, 2);
+      expect(db.accounts.key(ann.id).get()?.credits, 2);
       expect(db.accounts.trashed.count(), 0);
     });
 
-    test('a mergeBy by a unique field over a trashed row inserts a new '
+    test('a unique().merge by a unique field over a trashed row inserts a new '
         'live row rather than merging into the trash', () {
       // Arrange
       final ann = accountOf(db: db, handle: 'ann', credits: 1);
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
       db.accounts
-          .mergeBy(
-            draft: const AccountDraft(handle: 'ann'),
-            onConflict: (o) => [o.handle],
-            onUpdate: (o) => o.incrementCredits(1),
-          )
+          .unique((o) => [o.handle])
+          .merge(const AccountDraft(handle: 'ann'), onUpdate: (o) => o.incrementCredits(1))
           .orThrow();
 
       // Assert
@@ -212,10 +206,10 @@ void main() {
       final post = postOf(db: db, author: ann, body: 'hello');
 
       // Act
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Assert
-      final read = db.posts.find(post.id);
+      final read = db.posts.key(post.id).get();
       expect(read?.author.handle, 'ann');
       expect(db.accounts.postsOf(ann).count(), 1);
     });
@@ -228,10 +222,10 @@ void main() {
       final post = postOf(db: db, author: ann, body: 'zebra', topics: [topic]);
       db.comments.insert(CommentDraft(post: post, text: 'hi')).orThrow();
       db.badges.insert(BadgeDraft(account: ann, label: 'gold')).orThrow();
-      db.accounts.delete(ann).orThrow();
+      db.accounts.key(ann.id).delete().orThrow();
 
       // Act
-      final purged = db.accounts.purge(ann.id);
+      final purged = db.accounts.key(ann.id).purge();
 
       // Assert
       expect(purged.orThrow(), 1);
@@ -240,23 +234,23 @@ void main() {
       expect(rowsIn(db: db, table: 'ledger_badges'), 0);
       expect(rowsIn(db: db, table: 'ledger_posts_topics'), 0);
       expect(db.posts.search('zebra').get(), isEmpty);
-      expect(db.topics.find(topic.id), isNotNull);
+      expect(db.topics.key(topic.id).get(), isNotNull);
     });
 
     test('a soft delete of ten thousand keys, then their restore', () {
       // Arrange
-      final rows = db.accounts.insertAll([
+      final rows = db.accounts.all.insert([
         for (var index = 0; index < 10000; index++) AccountDraft(handle: 'a$index'),
       ]).orThrow();
-      final keys = [for (final row in rows) row.id];
+      final keys = rows.map((row) => row.id).toList();
 
       // Act
-      final deleted = db.accounts.deleteEach(keys);
+      final deleted = db.accounts.keys(keys).delete();
       final trashed = db.accounts.trashed.count();
       var restored = 0;
       db.transaction(() {
         for (final key in keys) {
-          restored += db.accounts.restore(key).orThrow();
+          restored += db.accounts.key(key).restore().orThrow();
         }
       });
 
@@ -286,8 +280,8 @@ void main() {
       final read = db.pings.all.get();
 
       // Assert
-      expect([for (final ping in read) ping.token], ['young']);
-      expect(db.pings.find(old.id), isNull);
+      expect(read.map((ping) => ping.token).toList(), ['young']);
+      expect(db.pings.key(old.id).get(), isNull);
       expect(rowsIn(db: db, table: 'ledger_pings'), 2);
     });
 
@@ -298,7 +292,7 @@ void main() {
 
       // Act
       final taken = db.pings.insert(const PingDraft(token: 't'));
-      final purged = db.pings.purgeExpired();
+      final purged = db.pings.expired.purge();
       final free = db.pings.insert(const PingDraft(token: 't'));
 
       // Assert
@@ -307,14 +301,14 @@ void main() {
       expect(free, isA<Written<Ping>>());
     });
 
-    test('updateByKey leaves an expired row alone, and an update of its '
+    test('key().update leaves an expired row alone, and an update of its '
         'model is rejected as missing', () {
       // Arrange
       final ping = db.pings.insert(const PingDraft(token: 't')).orThrow();
       age(db: db, table: 'ledger_pings', age: const Duration(hours: 2));
 
       // Act
-      final byKey = db.pings.updateByKey(key: ping.id, values: (o) => o.hits(3));
+      final byKey = db.pings.key(ping.id).update((o) => o.hits(3));
       final byModel = db.pings.update(ping.copyWith(hits: 4));
 
       // Assert
@@ -322,17 +316,14 @@ void main() {
       expect(byModel, isA<Rejected<int>>().having((rejected) => rejected.conflict, 'conflict', WriteConflict.missing));
     });
 
-    test('an upsertBy over an expired row starts it again, with its key and '
+    test('a unique().save over an expired row starts it again, with its key and '
         'the time of this write', () {
       // Arrange
       final ping = db.pings.insert(const PingDraft(token: 't')).orThrow();
       age(db: db, table: 'ledger_pings', age: const Duration(hours: 2));
 
       // Act
-      final result = db.pings.upsertBy(
-        draft: const PingDraft(token: 't', hits: 9),
-        onConflict: (o) => [o.token],
-      );
+      final result = db.pings.unique((o) => [o.token]).save(const PingDraft(token: 't', hits: 9));
 
       // Assert
       expect(result, isA<Written<Ping>>());
@@ -343,7 +334,7 @@ void main() {
       expect(read.single.createdAt.isAfter(ping.createdAt), isTrue);
     });
 
-    test('a mergeBy over an expired row counts again from the draft, and '
+    test('a unique().merge over an expired row counts again from the draft, and '
         'over a live row adds to it', () {
       // Arrange
       db.pings.insert(const PingDraft(token: 't', hits: 50)).orThrow();
@@ -351,19 +342,13 @@ void main() {
 
       // Act
       db.pings
-          .mergeBy(
-            draft: const PingDraft(token: 't', hits: 1),
-            onConflict: (o) => [o.token],
-            onUpdate: (o) => o.incrementHits(1),
-          )
+          .unique((o) => [o.token])
+          .merge(const PingDraft(token: 't', hits: 1), onUpdate: (o) => o.incrementHits(1))
           .orThrow();
       final revived = db.pings.all.get();
       db.pings
-          .mergeBy(
-            draft: const PingDraft(token: 't', hits: 1),
-            onConflict: (o) => [o.token],
-            onUpdate: (o) => o.incrementHits(1),
-          )
+          .unique((o) => [o.token])
+          .merge(const PingDraft(token: 't', hits: 1), onUpdate: (o) => o.incrementHits(1))
           .orThrow();
 
       // Assert

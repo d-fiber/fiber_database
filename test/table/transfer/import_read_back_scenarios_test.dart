@@ -47,9 +47,7 @@ ModuleExport changed({required ModuleExport export, required String table, requi
             TableExport(
               table: each.table,
               columns: each.columns,
-              rows: [
-                for (final row in each.rows) [...row]..[each.columns.indexOf(column)] = value,
-              ],
+              rows: each.rows.map((row) => [...row]..[each.columns.indexOf(column)] = value).toList(),
             )
           else
             each,
@@ -61,11 +59,11 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('an import of an enum index the enum does not have is refused, and the rows stay as they were', () async {
     // Arrange
-    final db = await openCatalog(leases);
+    final db = await initializeCatalog(leases);
     novelOf(
       db: db,
       writer: writerOf(db: db, name: 'Hugo'),
@@ -81,12 +79,12 @@ void main() {
       result,
       isA<TransferRejected>().having((rejected) => rejected.problem, 'problem', TransferProblem.constraint),
     );
-    expect([for (final novel in db.novels.all.get()) novel.title], ['Les Misérables']);
+    expect(db.novels.all.get().map((novel) => novel.title).toList(), ['Les Misérables']);
   });
 
   test('an import of an enum name the enum does not have is refused, and the rows stay as they were', () async {
     // Arrange
-    final notes = await openNotes(leases: leases);
+    final notes = await initializeNotes(leases: leases);
     notes.notes.insert(const NoteDraft(text: 'Buy milk'));
     final backup = changed(export: notes.exportJson(), table: '_notes', column: 'priority', value: 'bogus');
 
@@ -98,13 +96,13 @@ void main() {
       result,
       isA<TransferRejected>().having((rejected) => rejected.problem, 'problem', TransferProblem.constraint),
     );
-    expect([for (final note in notes.notes.all.get()) note.text], ['Buy milk']);
+    expect(notes.notes.all.get().map((note) => note.text).toList(), ['Buy milk']);
   });
 
   test('an export imported again keeps every row', () async {
     // Arrange
-    final notes = await openNotes(leases: leases);
-    notes.notes.insertAll([for (var index = 0; index < 20; index++) NoteDraft(text: 'note $index')]).orThrow();
+    final notes = await initializeNotes(leases: leases);
+    notes.notes.all.insert([for (var index = 0; index < 20; index++) NoteDraft(text: 'note $index')]).orThrow();
     final backup = notes.exportJson();
 
     // Act

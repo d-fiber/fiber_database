@@ -57,7 +57,7 @@ final class QueryReader {
   static bool declaresQueries(ClassElement element) => element.methods.any(checkers.sqlQuery.hasAnnotationOf);
 
   /// The statements of [element].
-  QueriesSpec read({required ClassElement element}) {
+  QueriesSpec read(ClassElement element) {
     final className = element.name ?? '';
     if (className.startsWith('_') || !element.isAbstract || !element.isInterface || element.typeParameters.isNotEmpty) {
       throw InvalidGenerationSourceError(

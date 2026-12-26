@@ -92,7 +92,7 @@ String writeHistory({required ModuleHistory history, required Version languageVe
 
 String _step(SchemaStep step) => switch (step) {
   SqlSchemaStep(:final statements) =>
-    'SqlSchemaStep([${[for (final statement in statements) '${dartString(statement)}, '].join()}])',
+    'SqlSchemaStep([${statements.map((statement) => '${dartString(statement)}, ').toList().join()}])',
   CodeSchemaStep(:final method) => 'CodeSchemaStep(${dartString(method)})',
 };
 
@@ -103,7 +103,7 @@ String _group(IndexGroup group) {
 }
 
 String _table(TableSchema table) {
-  final groups = [for (final group in table.indexGroups) _group(group)];
+  final groups = table.indexGroups.map(_group).toList();
   return 'TableSchema(name: ${dartString(table.name)}, columns: ['
       '${table.columns.map(_column).join(', ')},]'
       '${groups.isEmpty ? '' : ', indexGroups: [${groups.join(', ')}]'}'

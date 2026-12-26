@@ -48,13 +48,11 @@ void main() {
 
   tearDown(() => folder.deleteSync(recursive: true));
 
-  Future<void> writeSecret() async {
-    (await openEncryptedDatabase(file: file, keys: keys))
-      ..execute('CREATE TABLE notes (text TEXT)')
-      ..execute("INSERT INTO notes VALUES ('card declined')")
-      ..execute('PRAGMA wal_checkpoint(TRUNCATE)')
-      ..close();
-  }
+  Future<void> writeSecret() async => (await openEncryptedDatabase(file: file, keys: keys))
+    ..execute('CREATE TABLE notes (text TEXT)')
+    ..execute("INSERT INTO notes VALUES ('card declined')")
+    ..execute('PRAGMA wal_checkpoint(TRUNCATE)')
+    ..close();
 
   test('the file holds none of its text', () async {
     // Arrange
@@ -192,14 +190,14 @@ void main() {
 
   test('without recovery, a missing file still starts a new database', () async {
     // Arrange
-    final existed = file.existsSync();
+    final isFilePresent = file.existsSync();
 
     // Act
     final database = await openEncryptedDatabase(file: file, keys: keys, isRecoveryAllowed: false);
     addTearDown(database.close);
 
     // Assert
-    expect(existed, isFalse);
+    expect(isFilePresent, isFalse);
     expect(keys.key, isNotNull);
     database.execute('CREATE TABLE notes (text TEXT)');
   });

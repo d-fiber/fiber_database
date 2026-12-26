@@ -32,13 +32,9 @@ import 'package:fiber_database/src/builder/spec/model/model_spec.dart';
 import 'package:fiber_database/src/builder/write/tables_section.dart';
 
 /// The class of the tables of the package, `<Package>Tables`: its
-/// module, how it opens, and a getter per table, view and class of
-/// statements.
+/// module, the rows that expire, and a getter per table, view and class of
+/// statements. Its setup is the `initialize` of `ModuleDatabase`.
 final class TablesClassSection extends LibrarySection {
-  static const String _clockDoc =
-      '  /// [clock] replaces the time the tables read (`@CreatedAt`, '
-      '`@UpdatedAt`, expiry, trash), in a test.';
-
   /// The section written with [tables].
   TablesClassSection(super.tables);
 
@@ -48,48 +44,18 @@ final class TablesClassSection extends LibrarySection {
     code
       ..writeln()
       ..writeln(
-        '/// The tables of this package: open them once with [open], then '
-        'read and write each table through its getter.',
+        '/// The tables of this package: build them, await [initialize] once, '
+        'then read and write each table through its getter.',
       )
       ..writeln('final class $name extends db.ModuleDatabase {')
-      ..writeln('  $name._(super.lease);')
+      ..writeln('  /// The tables of this package, which read nothing until [initialize].')
+      ..writeln('  $name() : super(module);')
       ..writeln()
       ..writeln(
         '  /// The module of these tables, whose versions are recorded in '
         '`${tables.historyFile}`.',
       )
       ..writeln('  static const db.DatabaseModule module = ${package.moduleClassName}();')
-      ..writeln()
-      ..writeln(
-        '  /// Opens the tables, bringing them up to date first; [close] '
-        'releases them.',
-      )
-      ..writeln('  ///')
-      ..writeln(
-        '  /// [database] and [keys] replace the file and the system key '
-        'store in a test.',
-      )
-      ..writeln('  ///')
-      ..writeln(_clockDoc)
-      ..writeln('  static Future<$name> open({')
-      ..writeln('    sql.CommonDatabase? database,')
-      ..writeln('    db.DatabaseKeyStore keys = const db.DatabaseKeyStore.secure(),')
-      ..writeln('    db.DatabaseClock clock = db.systemClock,')
-      ..writeln('  }) async => $name._(')
-      ..writeln(
-        '    await db.Database.open(module: module, database: database, '
-        'keys: keys, clock: clock),',
-      )
-      ..writeln('  ).._purgeExpired();')
-      ..writeln()
-      ..writeln('  /// Opens the tables on an empty database in memory, for a test.')
-      ..writeln('  ///')
-      ..writeln(_clockDoc)
-      ..writeln('  static Future<$name> inMemory({db.DatabaseClock? clock}) async =>')
-      ..writeln(
-        '      $name._(await db.ModuleDatabase.leaseInMemory(module, '
-        'clock: clock)).._purgeExpired();',
-      )
       ..writeln()
       ..writeln('  @override')
       ..writeln('  List<String> get tableNames => const [');
@@ -104,14 +70,17 @@ final class TablesClassSection extends LibrarySection {
     for (final model in package.models) {
       code.writeln('    ${model.shapeName},');
     }
-    code
-      ..writeln('  ];')
-      ..writeln()
-      ..writeln('  void _purgeExpired() {');
-    for (final model in _expiring) {
-      code.writeln('    ${model.getterName}.purgeExpired();');
+    code.writeln('  ];');
+    if (_expiring.isNotEmpty) {
+      code
+        ..writeln()
+        ..writeln('  @override')
+        ..writeln('  List<db.ExpiredRows> get expiredRows => [');
+      for (final model in _expiring) {
+        code.writeln('    ${model.getterName}.expired,');
+      }
+      code.writeln('  ];');
     }
-    code.writeln('  }');
     for (final model in package.models) {
       code
         ..writeln()

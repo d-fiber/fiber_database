@@ -35,11 +35,8 @@ import 'post.dart';
 @Table(name: 'comments')
 final class Comment {
   final int id;
-
   final Post post;
-
   final String text;
-
   @References(onDelete: OnChange.setNull)
   final Ref<Comment>? replyTo;
 

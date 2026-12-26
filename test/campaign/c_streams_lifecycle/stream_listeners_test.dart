@@ -45,13 +45,13 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    notes = await openNotes(leases: leases);
+    notes = await initializeNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('listeners', () {
-    test('ten thousand listens and cancels leave no watcher behind', () async {
+    test('ten thousand listens and cancels leave no listener behind', () async {
       // Arrange
       final changes = TableChanges.of(notes.database);
       final stream = notes.notes.all.stream();
@@ -65,21 +65,21 @@ void main() {
       await pumpEventQueue();
 
       // Assert
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
       expect(notes.lease.releaseCallbacks, 1);
     });
 
     test('ten thousand listens cancelled at once, in the same turn, leave '
-        'no watcher behind', () async {
+        'no listener behind', () async {
       // Arrange
       final changes = TableChanges.of(notes.database);
       final subscriptions = [for (var index = 0; index < 10000; index++) notes.notes.all.stream().listen((_) {})];
 
       // Act
-      await Future.wait([for (final subscription in subscriptions) subscription.cancel()]);
+      await Future.wait(subscriptions.map((subscription) => subscription.cancel()).toList());
 
       // Assert
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
       expect(notes.lease.releaseCallbacks, 1);
     });
 
@@ -142,7 +142,7 @@ void main() {
       late StreamSubscription<List<Note>> subscription;
 
       // Act
-      subscription = notes.notes.all.stream().listen((rows) {
+      subscription = notes.notes.all.stream().listen((_) {
         if (stopped != null || writes > 500) return;
         writes++;
         try {
@@ -296,7 +296,7 @@ void main() {
       final events = <String>[];
       final subscription = notes.notes.all.stream().listen(
         (rows) => events.add('rows ${rows.length}'),
-        onError: (Object error) => events.add('error'),
+        onError: (Object _) => events.add('error'),
       );
       await pumpEventQueue();
       notes.database.execute("INSERT INTO notes_notes (text, priority) VALUES ('bad', 'gone')");
@@ -321,7 +321,7 @@ void main() {
       // Act
       final subscription = notes.notes.all.stream().listen(
         (rows) => events.add('rows ${rows.length}'),
-        onError: (Object error) => events.add('error'),
+        onError: (Object _) => events.add('error'),
       );
       await pumpEventQueue();
       notes.database.execute('DELETE FROM notes_notes');
@@ -345,7 +345,7 @@ void main() {
 
       // Assert
       expect(errors.single, isA<DatabaseUnknownValueError>());
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
     });
   });
 
@@ -375,7 +375,7 @@ void main() {
       final seen = <List<String>>[];
       final subscription = notes.notes.all
           .stream()
-          .map((rows) => [for (final row in rows) row.text].join(','))
+          .map((rows) => rows.map((row) => row.text).toList().join(','))
           .distinct()
           .listen((joined) => seen.add([joined]));
       await pumpEventQueue();

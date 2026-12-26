@@ -57,7 +57,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     folder.delete();
   });

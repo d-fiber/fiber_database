@@ -76,9 +76,10 @@ final class HeaderSection extends LibrarySection {
     if (dart.isNotEmpty) {
       code.writeln();
     }
-    code
-      ..writeln("import 'package:fiber_database/fiber_database.dart' as db;")
-      ..writeln("import 'package:sqlite3/common.dart' as sql;");
+    code.writeln("import 'package:fiber_database/fiber_database.dart' as db;");
+    if (tables.history.versions.any((version) => version.seeds.isNotEmpty)) {
+      code.writeln("import 'package:sqlite3/common.dart' as sql;");
+    }
     for (final library in packages) {
       code.writeln("import '$library';");
     }

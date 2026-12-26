@@ -40,10 +40,10 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('views', () {
     test('a view is read, filtered, ordered, counted and limited', () {
@@ -60,7 +60,7 @@ void main() {
       final first = db.writerCounts.all.order(column: (o) => o.novels).first();
 
       // Assert
-      expect([for (final row in counts) row.novels], [2, 1]);
+      expect(counts.map((row) => row.novels).toList(), [2, 1]);
       expect(hugos.single.novels, 2);
       expect(first?.writerId, sand.id);
       expect(db.writerCounts.all.count(), 2);
@@ -68,7 +68,7 @@ void main() {
       expect(db.writerCounts.all.limit(1).get(), hasLength(1));
     });
 
-    test('a watch of a view reads again after a write of a table its query '
+    test('a stream of a view reads again after a write of a table its query '
         'names', () async {
       // Arrange
       final hugo = writerOf(db: db, name: 'Hugo');

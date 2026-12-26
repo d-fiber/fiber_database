@@ -61,14 +61,14 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('a query of the library follows', () {
     late LibrarySeed seed;
     late LibraryTables db;
 
     setUp(() async {
-      seed = await LibrarySeed.open(leases);
+      seed = await LibrarySeed.seed(leases);
       db = seed.db;
     });
 
@@ -120,7 +120,7 @@ void main() {
       final subscription = db.books
           .where((o) => o.id.eq(seed.indiana.id))
           .stream()
-          .listen((rows) => tags.add([for (final tag in rows.single.tags) tag.label]));
+          .listen((rows) => tags.add(rows.single.tags.map((tag) => tag.label).toList()));
       await pumpEventQueue();
 
       // Act
@@ -140,7 +140,7 @@ void main() {
       final stream = db.books.all.stream();
 
       // Act
-      final reads = await readsAfter(stream: stream, write: () => db.tags.delete(seed.classic));
+      final reads = await readsAfter(stream: stream, write: () => db.tags.key(seed.classic.id).delete());
 
       // Assert
       expect(reads, 1);
@@ -162,7 +162,7 @@ void main() {
 
     test('not the tables of another module', () async {
       // Arrange
-      final notes = await openNotes(leases: leases);
+      final notes = await initializeNotes(leases: leases);
       final stream = db.books.all.stream();
 
       // Act
@@ -204,7 +204,7 @@ void main() {
       final counts = <int>[];
       final subscription = db.books
           .leftJoin(other: db.loans, on: (first, second) => first.isbn.eqColumn(second.isbn))
-          .where((first, second) => first.id.eq(seed.indiana.id))
+          .where((first, _) => first.id.eq(seed.indiana.id))
           .stream()
           .listen((rows) => counts.add(rows.where((row) => row.second != null).length));
       await pumpEventQueue();
@@ -225,7 +225,7 @@ void main() {
     late Writer hugo;
 
     setUp(() async {
-      db = await openCatalog(leases);
+      db = await initializeCatalog(leases);
       hugo = writerOf(db: db, name: 'Hugo');
     });
 
@@ -310,7 +310,7 @@ void main() {
           .groupBy((o) => o.writer.name)
           .count()
           .stream()
-          .listen((groups) => names.add([for (final g in groups) g.key]));
+          .listen((groups) => names.add(groups.map((g) => g.key).toList()));
       await pumpEventQueue();
 
       // Act
@@ -366,7 +366,7 @@ void main() {
       await pumpEventQueue();
 
       // Act
-      db.memos.delete(memo);
+      db.memos.key(memo.id).delete();
       await pumpEventQueue();
       await subscription.cancel();
 
@@ -393,7 +393,7 @@ void main() {
     late NotesTables notes;
 
     setUp(() async {
-      notes = await openNotes(leases: leases);
+      notes = await initializeNotes(leases: leases);
     });
 
     test('a write to a table it reads by a plain key, other than a delete '
@@ -409,7 +409,7 @@ void main() {
       notes.folders.insert(const FolderDraft('work'));
       notes.folders.update(folder.copyWith(name: 'house'));
       await pumpEventQueue();
-      notes.folders.delete(folder);
+      notes.folders.key(folder.id).delete();
       await pumpEventQueue();
       await subscription.cancel();
 

@@ -44,8 +44,8 @@ import 'package:meta/meta.dart';
 /// write rolled back leads to none. Each listener reads on its own. A read
 /// that throws is an error of the stream, which goes on. The stream ends
 /// when the lease of [owner] is released, and when the database closes; a
-/// listener that starts after the release gets a
-/// `DatabaseLeaseReleasedError`, then the end.
+/// listener that starts after the release gets a `NotInitializedError`,
+/// then the end.
 ///
 /// When [isDistinct], a read whose rows hold the same values as the last
 /// rows emitted emits nothing: the values the database returned are
@@ -60,8 +60,8 @@ Stream<List<R>> followedRows<R>({
   final stream = ComputedObservable<List<R>>(
     read: isDistinct ? () => _recorded(read) : read,
     changes: () {
-      final lease = owner.lease;
-      if (lease.isReleased) return const Stream<void>.empty();
+      final lease = owner.currentLease;
+      if (lease == null || lease.isReleased) return const Stream<void>.empty();
       return TableChanges.of(lease.database).seenBy(lease: lease, tables: tables);
     },
     same: isDistinct ? _sameRows : _never,
@@ -96,11 +96,11 @@ bool _sameRows<R>(List<R> previous, List<R> next) {
   if (identical(previous, next)) return true;
   final before = _rawOf[previous];
   final after = _rawOf[next];
-  if (before != null && after != null) return _sameValues(before, after);
+  if (before != null && after != null) return _sameValues(before: before, after: after);
   return _deep.equals(previous, next);
 }
 
-bool _sameValues(List<List<List<Object?>>> before, List<List<List<Object?>>> after) {
+bool _sameValues({required List<List<List<Object?>>> before, required List<List<List<Object?>>> after}) {
   if (before.length != after.length) return false;
   for (var statement = 0; statement < before.length; statement++) {
     final a = before[statement];
@@ -111,14 +111,14 @@ bool _sameValues(List<List<List<Object?>>> before, List<List<List<Object?>>> aft
       final y = b[row];
       if (x.length != y.length) return false;
       for (var column = 0; column < x.length; column++) {
-        if (!_sameValue(x[column], y[column])) return false;
+        if (!_sameValue(a: x[column], b: y[column])) return false;
       }
     }
   }
   return true;
 }
 
-bool _sameValue(Object? a, Object? b) {
+bool _sameValue({required Object? a, required Object? b}) {
   if (a is Uint8List && b is Uint8List) {
     if (a.length != b.length) return false;
     for (var index = 0; index < a.length; index++) {

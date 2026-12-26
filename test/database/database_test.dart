@@ -104,7 +104,7 @@ void main() {
       void take() => Database.lease(module);
 
       // Assert
-      expect(take, throwsA(isA<DatabaseNotInitializedError>()));
+      expect(take, throwsA(isA<NotInitializedError>()));
     });
   });
 
@@ -296,7 +296,12 @@ void main() {
       const values = ['', 'Cart', '1cart', 'cart-items', 'app_database'];
 
       // Act
-      final names = [for (final value in values) () => ModuleName(value)];
+      final names = values
+          .map(
+            (value) =>
+                () => ModuleName(value),
+          )
+          .toList();
 
       // Assert
       for (final name in names) {
@@ -503,7 +508,7 @@ void main() {
 
       // Assert
       expect(taken.isReleased, isTrue);
-      expect(() => taken.database, throwsA(isA<DatabaseLeaseReleasedError>()));
+      expect(() => taken.database, throwsA(isA<NotInitializedError>()));
     });
 
     test('releasing twice releases once', () async {

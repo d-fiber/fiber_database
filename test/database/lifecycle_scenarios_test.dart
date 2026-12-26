@@ -39,7 +39,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   TestModule notes() => TestModule(
     name: 'notes',
@@ -62,7 +62,7 @@ void main() {
     final database = sqlite3.openInMemory();
 
     // Act
-    final taken = await Future.wait([for (final module in modules) leases.open(module: module, database: database)]);
+    final taken = await Future.wait(modules.map((module) => leases.open(module: module, database: database)).toList());
 
     // Assert
     expect(taken.map((lease) => lease.database).toSet(), hasLength(1));
@@ -145,7 +145,7 @@ void main() {
     void take() => Database.lease(notes());
 
     // Assert
-    expect(take, throwsA(isA<DatabaseNotInitializedError>()));
+    expect(take, throwsA(isA<NotInitializedError>()));
   });
 
   test('a version asked while closed is a setup error', () {
@@ -156,7 +156,7 @@ void main() {
     void read() => Database.versionOf(name);
 
     // Assert
-    expect(read, throwsA(isA<DatabaseNotInitializedError>()));
+    expect(read, throwsA(isA<NotInitializedError>()));
   });
 
   test('a database kept past the last release refuses to run', () async {

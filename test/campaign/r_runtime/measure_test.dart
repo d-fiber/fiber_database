@@ -47,13 +47,13 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLibrary(leases: leases);
+    db = await initializeLibrary(leases: leases);
     final authors = [
       for (var index = 0; index < 500; index++)
         db.authors.insert(AuthorDraft(name: 'Author $index', address: LibrarySeed.addressIn('City $index'))).orThrow(),
     ];
     final tags = [for (var index = 0; index < 20; index++) db.tags.insert(TagDraft('tag $index')).orThrow()];
-    db.books.insertAll([
+    db.books.all.insert([
       for (var index = 0; index < 10000; index++)
         BookDraft(
           title: 'Book $index',
@@ -65,7 +65,7 @@ void main() {
     ]).orThrow();
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('ten thousand books of five hundred authors build each author once '
       'per read', () {
@@ -76,14 +76,14 @@ void main() {
 
     // Act
     for (var run = 0; run < 7; run++) {
-      final watch = Stopwatch()..start();
+      final stopwatch = Stopwatch()..start();
       books = db.books.all.get();
-      times.add(watch.elapsedMicroseconds);
+      times.add(stopwatch.elapsedMicroseconds);
     }
     final before = ProcessInfo.currentRss;
     final kept = [for (var run = 0; run < 20; run++) db.books.all.get()];
     final grown = ProcessInfo.currentRss - before;
-    final authors = Set<Author>.identity()..addAll([for (final book in books) book.author]);
+    final authors = Set<Author>.identity()..addAll(books.map((book) => book.author).toList());
 
     // Assert
     expect(kept, hasLength(20));
@@ -102,14 +102,14 @@ void main() {
     Future<int> perChange(Stream<List<Book>> stream) async {
       final subscription = stream.listen((_) {});
       await pumpEventQueue();
-      final watch = Stopwatch()..start();
+      final stopwatch = Stopwatch()..start();
       for (var run = 0; run < 10; run++) {
         db.tags.insert(TagDraft('tag ${stream.hashCode} $run'));
         await pumpEventQueue();
       }
-      watch.stop();
+      stopwatch.stop();
       await subscription.cancel();
-      return watch.elapsedMicroseconds ~/ 10;
+      return stopwatch.elapsedMicroseconds ~/ 10;
     }
 
     // Act

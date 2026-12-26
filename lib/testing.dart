@@ -28,14 +28,14 @@
 // in legal action.
 
 /// The helpers of `database` for the tests of a package: a key store
-/// in memory, and a database in memory that the generated
-/// `<Package>Tables.inMemory()` opens.
+/// in memory, and a database in memory, which the generated tables use when
+/// initialized with `isInMemory: true`.
 ///
 /// ```dart
-/// late NotesTables db;
+/// final db = NotesTables();
 ///
-/// setUp(() async => db = await NotesTables.inMemory());
-/// tearDown(() => db.close());
+/// setUp(() => db.initialize(isInMemory: true));
+/// tearDown(db.dispose);
 /// ```
 library;
 

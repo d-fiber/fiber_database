@@ -84,15 +84,16 @@ final class RenamePlan {
       touched
         ..remove(from)
         ..add(to);
-      tables = [
-        for (final table in tables)
-          _withReferences(
-            table: table.name == from ? _renamed(table: table, name: to) : table,
-            from: from,
-            to: to,
-            column: null,
-          ),
-      ];
+      tables = tables
+          .map(
+            (table) => _withReferences(
+              table: table.name == from ? _renamed(table: table, name: to) : table,
+              from: from,
+              to: to,
+              column: null,
+            ),
+          )
+          .toList();
     }
 
     for (final model in package.models) {
@@ -130,20 +131,19 @@ final class RenamePlan {
           '${sqlIdentifier.quote(old)} TO ${sqlIdentifier.quote(column)}',
         );
         touched.add(current);
-        tables = [
-          for (final each in tables)
-            _withReferences(
-              table: each.name == current ? _renamedColumn(table: each, from: old, to: column) : each,
-              from: current,
-              to: current,
-              column: _ColumnRename(from: old, to: column),
-            ),
-        ];
+        tables = tables
+            .map(
+              (each) => _withReferences(
+                table: each.name == current ? _renamedColumn(table: each, from: old, to: column) : each,
+                from: current,
+                to: current,
+                column: _ColumnRename(from: old, to: column),
+              ),
+            )
+            .toList();
       }
     }
-    if (renames.isEmpty) {
-      return RenamePlan._(tables: previous, statements: const []);
-    }
+    if (renames.isEmpty) return RenamePlan._(tables: previous, statements: const []);
     final after = {for (final table in tables) table.name: table};
     final originals = [
       for (final table in previous)
@@ -159,7 +159,7 @@ final class RenamePlan {
       for (final name in touched)
         if (after[name] case final table?) ...[
           for (final index in table.indexes) index.createSql,
-          ...table.searchCreateStatements(isRebuilding: true),
+          ...table.searchCreateStatements(true),
         ],
     ];
     return RenamePlan._(tables: tables, statements: [...dropped, ...renames, ...created]);
@@ -181,11 +181,10 @@ final class RenamePlan {
         for (final column in table.columns)
           if (column.name == from) _columnNamed(column: column, name: to) else column,
       ],
-      indexGroups: [
-        for (final group in table.indexGroups)
-          IndexGroup(columns: [for (final column in group.columns) rename(column)], isUnique: group.isUnique),
-      ],
-      searchColumns: [for (final column in table.searchColumns) rename(column)],
+      indexGroups: table.indexGroups
+          .map((group) => IndexGroup(columns: group.columns.map(rename).toList(), isUnique: group.isUnique))
+          .toList(),
+      searchColumns: table.searchColumns.map(rename).toList(),
       isWithoutRowId: table.isWithoutRowId,
     );
   }
@@ -211,27 +210,28 @@ final class RenamePlan {
     required _ColumnRename? column,
   }) => TableSchema(
     name: table.name,
-    columns: [
-      for (final each in table.columns)
-        switch (each.references) {
-          final reference? when reference.table == from => ColumnSchema(
-            name: each.name,
-            kind: each.kind,
-            isRequired: each.isRequired,
-            isPrimary: each.isPrimary,
-            isAutoIncrement: each.isAutoIncrement,
-            isUnique: each.isUnique,
-            isIndexed: each.isIndexed,
-            defaultSql: each.defaultSql,
-            references: ForeignKey(
-              table: to,
-              column: column != null && reference.column == column.from ? column.to : reference.column,
-              onDelete: reference.onDelete,
+    columns: table.columns
+        .map(
+          (each) => switch (each.references) {
+            final reference? when reference.table == from => ColumnSchema(
+              name: each.name,
+              kind: each.kind,
+              isRequired: each.isRequired,
+              isPrimary: each.isPrimary,
+              isAutoIncrement: each.isAutoIncrement,
+              isUnique: each.isUnique,
+              isIndexed: each.isIndexed,
+              defaultSql: each.defaultSql,
+              references: ForeignKey(
+                table: to,
+                column: column != null && reference.column == column.from ? column.to : reference.column,
+                onDelete: reference.onDelete,
+              ),
             ),
-          ),
-          _ => each,
-        },
-    ],
+            _ => each,
+          },
+        )
+        .toList(),
     indexGroups: table.indexGroups,
     searchColumns: table.searchColumns,
     isWithoutRowId: table.isWithoutRowId,

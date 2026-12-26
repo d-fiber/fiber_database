@@ -38,13 +38,13 @@ final SqlIdentifier sqlIdentifier = SqlIdentifier._();
 /// Names are quoted so a column named `order` or `group`, words of SQL,
 /// stays a name.
 final class SqlIdentifier {
-  SqlIdentifier._();
-
   final RegExp _pattern = RegExp(r'^[a-z_][a-z0-9_]*$');
 
   /// How many quoted names [quote] remembers before it starts over.
   static const int _rememberedAtMost = 4096;
   final Map<String, String> _quoted = {};
+
+  SqlIdentifier._();
 
   /// Whether [name] is lowercase letters, digits and underscores, not
   /// starting with a digit.

@@ -48,10 +48,10 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('copies and equality', () {
     test('copyWith keeps the fields left out and empties a nullable field '
@@ -76,7 +76,7 @@ void main() {
       final label = db.labels.insert(const LabelDraft('x')).orThrow();
 
       // Act
-      final read = db.labels.find(label.id);
+      final read = db.labels.key(label.id).get();
 
       // Assert
       expect(read, label);
@@ -93,10 +93,10 @@ void main() {
       novelOf(db: db, writer: hugo, title: 'Notre-Dame', isbn: '978-2-07-036024-5');
       db.memos.insert(const MemoDraft('kept')).orThrow();
       final deleted = db.memos.insert(const MemoDraft('gone')).orThrow();
-      db.memos.delete(deleted).orThrow();
+      db.memos.key(deleted.id).delete().orThrow();
       final text = db.exportJson().encode();
-      leases.releaseAll();
-      final other = await openCatalog(leases);
+      leases.release();
+      final other = await initializeCatalog(leases);
 
       // Act
       final result = other.importJson(ModuleExport.fromJson(jsonDecode(text) as Map<String, Object?>));
@@ -155,16 +155,13 @@ void main() {
       ];
 
       // Assert
-      expect(
-        [for (final result in results) (result as TransferRejected).problem],
-        [
-          TransferProblem.module,
-          TransferProblem.version,
-          TransferProblem.table,
-          TransferProblem.column,
-          TransferProblem.constraint,
-        ],
-      );
+      expect(results.map((result) => (result as TransferRejected).problem).toList(), [
+        TransferProblem.module,
+        TransferProblem.version,
+        TransferProblem.table,
+        TransferProblem.column,
+        TransferProblem.constraint,
+      ]);
       expect(db.writers.all.count(), 1);
     });
 

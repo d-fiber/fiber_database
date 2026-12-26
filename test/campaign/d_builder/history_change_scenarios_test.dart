@@ -51,15 +51,19 @@ final class _Change {
   });
 }
 
-String _note(List<String> fields, {String annotation = '@Table()', String key = 'final int id;', String before = ''}) =>
-    simpleModel(
-      className: 'Note',
-      fields: fields,
-      annotation: annotation,
-      key: key,
-    ).replaceFirst('$annotation\n', '$before\n\n$annotation\n');
+String _note({
+  required List<String> fields,
+  String annotation = '@Table()',
+  String key = 'final int id;',
+  String before = '',
+}) => simpleModel(
+  className: 'Note',
+  fields: fields,
+  annotation: annotation,
+  key: key,
+).replaceFirst('$annotation\n', '$before\n\n$annotation\n');
 
-String _defaulted(String model, {required String field, required String value}) =>
+String _defaulted({required String model, required String field, required String value}) =>
     model.replaceFirst('required this.$field', 'this.$field = $value');
 
 String _related({String tag = '@Table()', String field = 'final Tag tag;'}) => modelFile('''
@@ -84,122 +88,125 @@ const List<String> _text = ['final String text;'];
 final List<_Change> _changes = [
   _Change(
     name: 'a nullable column made required',
-    before: _note(['final String? text;']),
-    after: _note(_text),
+    before: _note(fields: ['final String? text;']),
+    after: _note(fields: _text),
     refusal: 'the column text of notes_notes becomes required',
   ),
   _Change(
     name: 'a required column made nullable',
-    before: _note(_text),
-    after: _note(['final String? text;']),
+    before: _note(fields: _text),
+    after: _note(fields: ['final String? text;']),
     refusal: 'the column text of notes_notes becomes nullable',
   ),
   _Change(
     name: 'a change of type',
-    before: _note(_text),
-    after: _note(['final int text;']),
+    before: _note(fields: _text),
+    after: _note(fields: ['final int text;']),
     refusal:
         'the column text of notes_notes changes from TEXT (text) to INTEGER '
         '(integer)',
   ),
   _Change(
     name: 'an enum kept by its index instead of its name',
-    before: _note(['final Mood mood;'], before: 'enum Mood { calm, busy }'),
-    after: _note(['@EnumAs.index()\n  final Mood mood;'], before: 'enum Mood { calm, busy }'),
+    before: _note(fields: ['final Mood mood;'], before: 'enum Mood { calm, busy }'),
+    after: _note(fields: ['@EnumAs.index()\n  final Mood mood;'], before: 'enum Mood { calm, busy }'),
     refusal: 'the column mood of notes_notes changes from TEXT',
   ),
   _Change(
     name: 'a column removed',
-    before: _note(['final String text;', 'final int? count;']),
-    after: _note(_text),
+    before: _note(fields: ['final String text;', 'final int? count;']),
+    after: _note(fields: _text),
     refusal: 'the column count of notes_notes was removed or renamed',
   ),
   _Change(
     name: 'a column renamed by its @ColumnName',
-    before: _note(_text),
-    after: _note(["@ColumnName('body')\n  final String text;"]),
+    before: _note(fields: _text),
+    after: _note(fields: ["@ColumnName('body')\n  final String text;"]),
     refusal: 'the column text of notes_notes was removed or renamed',
   ),
   _Change(
     name: 'a table renamed by its @Table(name: ...)',
-    before: _note(_text),
-    after: _note(_text, annotation: "@Table(name: 'memos')"),
+    before: _note(fields: _text),
+    after: _note(fields: _text, annotation: "@Table(name: 'memos')"),
     refusal: 'the table notes_notes was removed or renamed',
   ),
   _Change(
     name: 'a table removed',
     before: _related(),
-    after: _note(_text),
+    after: _note(fields: _text),
     refusal: 'the table notes_tags was removed or renamed',
   ),
   _Change(
     name: 'a required column added without default',
-    before: _note(_text),
-    after: _note(['final String text;', 'final int count;']),
+    before: _note(fields: _text),
+    after: _note(fields: ['final String text;', 'final int count;']),
     refusal: 'the column count of notes_notes is new and required with no default',
   ),
   _Change(
     name: 'a created time added to a table that has rows',
-    before: _note(_text),
-    after: _note(['final String text;', '@CreatedAt()\n  final DateTime at;']),
+    before: _note(fields: _text),
+    after: _note(fields: ['final String text;', '@CreatedAt()\n  final DateTime at;']),
     recorded: ['v2'],
   ),
   _Change(
     name: 'a version added to a table that has rows',
-    before: _note(_text),
-    after: _note(['final String text;', '@Version()\n  final int version;']),
+    before: _note(fields: _text),
+    after: _note(fields: ['final String text;', '@Version()\n  final int version;']),
     recorded: ['v2'],
   ),
   _Change(
     name: 'a time of the insert given to a nullable column',
-    before: _note(['final DateTime? at;']),
-    after: _note(['@Default.now()\n  final DateTime at;']),
+    before: _note(fields: ['final DateTime? at;']),
+    after: _note(fields: ['@Default.now()\n  final DateTime at;']),
     refusal: 'the column at of notes_notes becomes required',
   ),
   _Change(
     name: '@Unique on a column that may hold the same value twice',
-    before: _note(_text),
-    after: _note(['@Unique()\n  final String text;']),
+    before: _note(fields: _text),
+    after: _note(fields: ['@Unique()\n  final String text;']),
     refusal:
         'the column text of notes_notes becomes unique, which fails on the '
         'rows already stored that hold the same value twice',
   ),
   _Change(
     name: 'a unique group of columns already stored',
-    before: _note(['final String text;', 'final int? count;']),
-    after: _note(['final String text;', 'final int? count;'], annotation: "@Table(unique: [Index(['text', 'count'])])"),
+    before: _note(fields: ['final String text;', 'final int? count;']),
+    after: _note(
+      fields: ['final String text;', 'final int? count;'],
+      annotation: "@Table(unique: [Index(['text', 'count'])])",
+    ),
     refusal: 'unique',
   ),
   _Change(
     name: 'a key generated by SQLite becomes a key the app gives',
-    before: _note(_text),
-    after: _note(_text, key: '@PrimaryKey()\n  final int id;'),
+    before: _note(fields: _text),
+    after: _note(fields: _text, key: '@PrimaryKey()\n  final int id;'),
     refusal: 'notes_notes',
   ),
   _Change(
     name: 'an auto-increment key becomes a row id',
-    before: _note(_text),
-    after: _note(_text, key: '@PrimaryKey.rowId()\n  final int id;'),
+    before: _note(fields: _text),
+    after: _note(fields: _text, key: '@PrimaryKey.rowId()\n  final int id;'),
     refusal: 'notes_notes',
   ),
   _Change(
     name: 'another field becomes the key',
-    before: _note(['final String code;']),
-    after: _note(['final int id;'], key: '@PrimaryKey()\n  final String code;'),
+    before: _note(fields: ['final String code;']),
+    after: _note(fields: ['final int id;'], key: '@PrimaryKey()\n  final String code;'),
     refusal: 'notes_notes',
   ),
   _Change(
     name: 'a table that stops being WITHOUT ROWID',
-    before: _note(_text, key: '@PrimaryKey()\n  final String id;', annotation: '@Table(isWithoutRowId: true)'),
-    after: _note(_text, key: '@PrimaryKey()\n  final String id;'),
+    before: _note(fields: _text, key: '@PrimaryKey()\n  final String id;', annotation: '@Table(isWithoutRowId: true)'),
+    after: _note(fields: _text, key: '@PrimaryKey()\n  final String id;'),
     refusal:
         'the table notes_notes stops being WITHOUT ROWID, which SQLite only '
         'does by copying every row into a new table',
   ),
   _Change(
     name: 'a soft delete turned off',
-    before: _note(_text, annotation: '@Table(isSoftDelete: true)'),
-    after: _note(_text),
+    before: _note(fields: _text, annotation: '@Table(isSoftDelete: true)'),
+    after: _note(fields: _text),
     refusal: 'the column deleted_at of notes_notes was removed or renamed',
   ),
   for (final MapEntry(key: name, value: after) in {
@@ -222,60 +229,76 @@ final List<_Change> _changes = [
   ),
   _Change(
     name: 'a required column added with a constant default',
-    before: _note(_text),
-    after: _defaulted(_note(['final String text;', 'final int count;']), field: 'count', value: '3'),
+    before: _note(fields: _text),
+    after: _defaulted(
+      model: _note(fields: ['final String text;', 'final int count;']),
+      field: 'count',
+      value: '3',
+    ),
     recorded: ['v2'],
   ),
   _Change(
     name: 'an index added',
-    before: _note(_text),
-    after: _note(['@Indexed()\n  final String text;']),
+    before: _note(fields: _text),
+    after: _note(fields: ['@Indexed()\n  final String text;']),
     recorded: ['v2'],
   ),
   _Change(
     name: 'a soft delete turned on',
-    before: _note(_text),
-    after: _note(_text, annotation: '@Table(isSoftDelete: true)'),
+    before: _note(fields: _text),
+    after: _note(fields: _text, annotation: '@Table(isSoftDelete: true)'),
     recorded: ['v2'],
   ),
   _Change(
     name: 'a search turned off',
-    before: _note(['@Searchable()\n  final String text;']),
-    after: _note(_text),
+    before: _note(fields: ['@Searchable()\n  final String text;']),
+    after: _note(fields: _text),
     recorded: ['v2'],
   ),
   for (final MapEntry(key: name, value: pair) in {
     'a default changed': [
-      _defaulted(_note(['final int count;']), field: 'count', value: '1'),
-      _defaulted(_note(['final int count;']), field: 'count', value: '2'),
+      _defaulted(
+        model: _note(fields: ['final int count;']),
+        field: 'count',
+        value: '1',
+      ),
+      _defaulted(
+        model: _note(fields: ['final int count;']),
+        field: 'count',
+        value: '2',
+      ),
     ],
     'a default removed': [
-      _defaulted(_note(['final int count;']), field: 'count', value: '1'),
-      _note(['final int count;']),
+      _defaulted(
+        model: _note(fields: ['final int count;']),
+        field: 'count',
+        value: '1',
+      ),
+      _note(fields: ['final int count;']),
     ],
   }.entries)
     _Change(name: name, before: pair.first, after: pair.last, recorded: const ['v2']),
   for (final MapEntry(key: name, value: pair) in {
     'an expiry turned on': [
-      _note(['@CreatedAt()\n  final DateTime at;']),
-      _note(['@CreatedAt()\n  final DateTime at;'], annotation: '@Table(expiresAfter: Duration(days: 1))'),
+      _note(fields: ['@CreatedAt()\n  final DateTime at;']),
+      _note(fields: ['@CreatedAt()\n  final DateTime at;'], annotation: '@Table(expiresAfter: Duration(days: 1))'),
     ],
     'a rule added': [
-      _note(_text),
-      _note(['@TextLength(min: 1, max: 3)\n  final String text;']),
+      _note(fields: _text),
+      _note(fields: ['@TextLength(min: 1, max: 3)\n  final String text;']),
     ],
     'a model renamed that keeps its table': [
-      _note(_text),
-      _note(_text, annotation: "@Table(name: 'notes')").replaceAll('Note', 'Memo'),
+      _note(fields: _text),
+      _note(fields: _text, annotation: "@Table(name: 'notes')").replaceAll('Note', 'Memo'),
     ],
     'a value removed from an enum': [
-      _note(['final Mood mood;'], before: 'enum Mood { calm, busy }'),
-      _note(['final Mood mood;'], before: 'enum Mood { calm }'),
+      _note(fields: ['final Mood mood;'], before: 'enum Mood { calm, busy }'),
+      _note(fields: ['final Mood mood;'], before: 'enum Mood { calm }'),
     ],
     'a converter that stores what the column already holds': [
-      _note(['final int? span;']),
+      _note(fields: ['final int? span;']),
       _note(
-        ['@Convert(Millis())\n  final Duration? span;'],
+        fields: ['@Convert(Millis())\n  final Duration? span;'],
         before: '''
 final class Millis extends ColumnConverter<Duration, int> {
   const Millis();
@@ -335,10 +358,13 @@ void main() {
   test('a soft delete turned on keeps the rows stored, none of them in the '
       'trash', () async {
     // Arrange
-    await fixture.build(scenario: 'trash_on', files: {'note.dart': _note(_text)});
+    await fixture.build(
+      scenario: 'trash_on',
+      files: {'note.dart': _note(fields: _text)},
+    );
     final outcome = await fixture.build(
       scenario: 'trash_on',
-      files: {'note.dart': _note(_text, annotation: '@Table(isSoftDelete: true)')},
+      files: {'note.dart': _note(fields: _text, annotation: '@Table(isSoftDelete: true)')},
     );
     final database = replayed(history: outcome.history!, version: 1);
     addTearDown(database.close);
@@ -354,7 +380,10 @@ void main() {
   test('a step written by hand and a seed of the same version are recorded '
       'together, the seed run after the last step', () async {
     // Arrange
-    await fixture.build(scenario: 'step_and_seed', files: {'note.dart': _note(_text)});
+    await fixture.build(
+      scenario: 'step_and_seed',
+      files: {'note.dart': _note(fields: _text)},
+    );
     const more = '''
 import 'package:fiber_database/fiber_database.dart';
 import 'package:sqlite3/common.dart';
@@ -373,7 +402,7 @@ List<NoteDraft> firstNotes() => const [NoteDraft(text: 'hello', count: 1)];
     final outcome = await fixture.build(
       scenario: 'step_and_seed',
       files: {
-        'note.dart': _note(['final String text;', 'final int count;']),
+        'note.dart': _note(fields: ['final String text;', 'final int count;']),
         'more.dart': more,
       },
     );

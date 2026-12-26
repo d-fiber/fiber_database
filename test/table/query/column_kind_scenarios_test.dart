@@ -44,14 +44,14 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
-  List<int> ids(List<Measure> rows) => [for (final row in rows) row.id];
+  List<int> ids(List<Measure> rows) => rows.map((row) => row.id).toList();
 
-  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.insertAll(drafts).orThrow());
+  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.all.insert(drafts).orThrow());
 
   group('three-valued logic', () {
     test('neq keeps the rows that hold null, as != does in Dart', () {
@@ -222,17 +222,14 @@ void main() {
       ];
 
       // Assert
-      expect(
-        [for (final rows in results) ids(rows)],
-        [
-          [percent],
-          [underscore],
-          [backslash],
-          [percent],
-          [underscore],
-          [backslash],
-        ],
-      );
+      expect(results.map(ids).toList(), [
+        [percent],
+        [underscore],
+        [backslash],
+        [percent],
+        [underscore],
+        [backslash],
+      ]);
     });
 
     test('containsIgnoringCase folds the ASCII letters only', () {

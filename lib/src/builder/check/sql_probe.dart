@@ -164,10 +164,9 @@ void _probeQuery({required Database database, required QueriesSpec queries, requ
 
 /// A value of the declared type of each parameter [method] binds, in the
 /// order of its `?`.
-List<Object> _probeValues(QueryMethodSpec method) => [
-  for (final name in method.order)
-    _probeValueOf(method.parameters.firstWhere((parameter) => parameter.name == name).type.kind),
-];
+List<Object> _probeValues(QueryMethodSpec method) => method.order
+    .map((name) => _probeValueOf(method.parameters.firstWhere((parameter) => parameter.name == name).type.kind))
+    .toList();
 
 /// A value of [kind] as SQLite stores it: 1 for a number, so that a
 /// `LIMIT` or a division reads it as a count, and an empty text or bytes.

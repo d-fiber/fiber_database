@@ -40,9 +40,9 @@ import '../../support/tables/library_seed.dart';
 
 /// Runs [action] and answers how long it took, in milliseconds.
 int timed(void Function() action) {
-  final watch = Stopwatch()..start();
+  final stopwatch = Stopwatch()..start();
   action();
-  return watch.elapsedMilliseconds;
+  return stopwatch.elapsedMilliseconds;
 }
 
 void main() {
@@ -55,15 +55,15 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openLibrary(leases: leases);
-    authors = db.authors.insertAll([
+    db = await initializeLibrary(leases: leases);
+    authors = db.authors.all.insert([
       for (var index = 0; index < 500; index++)
         AuthorDraft(name: 'Author $index', address: LibrarySeed.addressIn('City ${index % 50}')),
     ]).orThrow();
-    tags = db.tags.insertAll([for (var index = 0; index < 50; index++) TagDraft('tag $index')]).orThrow();
+    tags = db.tags.all.insert([for (var index = 0; index < 50; index++) TagDraft('tag $index')]).orThrow();
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   List<BookDraft> drafts() => [
     for (var index = 0; index < books; index++)
@@ -78,12 +78,12 @@ void main() {
   ];
 
   test('ten thousand books, each with an author and two tags, are written '
-      'with insertAll in under 5 s', () {
+      'with all.insert in under 5 s', () {
     // Arrange
     final rows = drafts();
 
     // Act
-    final elapsed = timed(() => db.books.insertAll(rows).orThrow());
+    final elapsed = timed(() => db.books.all.insert(rows).orThrow());
 
     // Assert
     expect(db.books.all.count(), books);
@@ -94,7 +94,7 @@ void main() {
   test('ten thousand books are read with their authors and tags in two '
       'statements and under 3 s', () {
     // Arrange
-    db.books.insertAll(drafts()).orThrow();
+    db.books.all.insert(drafts()).orThrow();
 
     // Act
     late List<Book> read;
@@ -114,7 +114,7 @@ void main() {
   test('filters across relations and a list on ten thousand books take '
       'under 2 s', () {
     // Arrange
-    db.books.insertAll(drafts()).orThrow();
+    db.books.all.insert(drafts()).orThrow();
 
     // Act
     late int byAuthor;
@@ -141,7 +141,7 @@ void main() {
   test('joins of ten thousand books with their authors and with themselves '
       'take under 3 s', () {
     // Arrange
-    db.books.insertAll(drafts()).orThrow();
+    db.books.all.insert(drafts()).orThrow();
 
     // Act
     late int pairs;
@@ -150,7 +150,7 @@ void main() {
     final elapsed = timed(() {
       pairs = db.books
           .join(other: db.authors, on: (first, second) => first.author.id.eqColumn(second.id))
-          .where((first, second) => second.address.city.eq('City 3'))
+          .where((_, second) => second.address.city.eq('City 3'))
           .count();
       counted = db.authors
           .leftJoin(other: db.books, on: (first, second) => second.author.id.eqColumn(first.id))
@@ -158,7 +158,7 @@ void main() {
           .length;
       page = db.books
           .join(other: db.books, on: (first, second) => first.isbn.eqColumn(second.isbn))
-          .order(column: (first, second) => first.title)
+          .order(column: (first, _) => first.title)
           .limit(500)
           .get()
           .length;

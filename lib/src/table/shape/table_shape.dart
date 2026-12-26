@@ -89,7 +89,7 @@ final class TableShape<T extends Object, K extends Object, W extends Where<W>, U
   final List<ColumnRule> rules;
 
   /// The groups of columns no two rows share, such as a `@Unique` column,
-  /// one of which `upsertBy` names.
+  /// one of which `unique(...)` names.
   final List<List<String>> uniqueGroups;
 
   /// The table of the text search, or `null` for a table without one.

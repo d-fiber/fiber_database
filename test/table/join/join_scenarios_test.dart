@@ -44,16 +44,16 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    seed = await LibrarySeed.open(leases);
+    seed = await LibrarySeed.seed(leases);
     db = seed.db;
-    db.loans.insertAll([
+    db.loans.all.insert([
       LoanDraft(isbn: '111', at: DateTime.utc(2026, 1, 2)),
       LoanDraft(isbn: '111', at: DateTime.utc(2026, 3, 4)),
       LoanDraft(isbn: '444', at: DateTime.utc(2026, 5, 6)),
     ]);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   JoinQuery2<Book, BookWhere, Author, AuthorWhere> booksWithAuthors() =>
       db.books.join(other: db.authors, on: (first, second) => first.author.id.eqColumn(second.id));
@@ -66,7 +66,7 @@ void main() {
           second.name.eq('Victor Hugo');
           first.pages.gt(500);
         })
-        .order(column: (first, second) => first.title, isDescending: true);
+        .order(column: (first, _) => first.title, isDescending: true);
 
     // Act
     final rows = query.get();
@@ -74,10 +74,10 @@ void main() {
     final count = query.count();
 
     // Assert
-    expect(
-      [for (final row in rows) '${row.first.title} / ${row.second.name}'],
-      ['Notre-Dame de Paris / Victor Hugo', 'Les Misérables / Victor Hugo'],
-    );
+    expect(rows.map((row) => '${row.first.title} / ${row.second.name}').toList(), [
+      'Notre-Dame de Paris / Victor Hugo',
+      'Les Misérables / Victor Hugo',
+    ]);
     expect(first.single.first.title, 'Notre-Dame de Paris');
     expect(count, 2);
   });
@@ -86,13 +86,13 @@ void main() {
     // Arrange
     final query = db.books
         .join(other: db.loans, on: (first, second) => first.isbn.eqColumn(second.isbn))
-        .order(column: (first, second) => second.at);
+        .order(column: (_, second) => second.at);
 
     // Act
     final rows = query.get();
 
     // Assert
-    expect([for (final row in rows) row.first.title], ['Les Misérables', 'Les Misérables', 'Indiana']);
+    expect(rows.map((row) => row.first.title).toList(), ['Les Misérables', 'Les Misérables', 'Indiana']);
     expect(rows.first.second.at, DateTime.utc(2026, 1, 2));
     expect(query.count(), 3);
   });
@@ -101,7 +101,7 @@ void main() {
     // Arrange
     final query = db.books
         .leftJoin(other: db.loans, on: (first, second) => first.isbn.eqColumn(second.isbn))
-        .order(column: (first, second) => first.id);
+        .order(column: (first, _) => first.id);
 
     // Act
     final rows = query.get();
@@ -109,24 +109,25 @@ void main() {
 
     // Assert
     expect(rows, hasLength(5));
-    expect([for (final row in lonely) row.first.title], ['Notre-Dame de Paris', 'Les Contemplations']);
-    expect([for (final row in lonely) row.second], [null, null]);
+    expect(lonely.map((row) => row.first.title).toList(), ['Notre-Dame de Paris', 'Les Contemplations']);
+    expect(lonely.map((row) => row.second).toList(), [null, null]);
   });
 
   test('countPerFirst counts the matches of each row of the first table', () {
     // Arrange
     final query = db.authors
         .leftJoin(other: db.books, on: (first, second) => second.author.id.eqColumn(first.id))
-        .order(column: (first, second) => first.id);
+        .order(column: (first, _) => first.id);
 
     // Act
     final counts = query.countPerFirst();
 
     // Assert
-    expect(
-      [for (final counted in counts) '${counted.value.name} ${counted.count}'],
-      ['Victor Hugo 3', 'George Sand 1', 'Anonymous 0'],
-    );
+    expect(counts.map((counted) => '${counted.value.name} ${counted.count}').toList(), [
+      'Victor Hugo 3',
+      'George Sand 1',
+      'Anonymous 0',
+    ]);
   });
 
   test('a left join whose condition reads a related row of the joined '
@@ -140,29 +141,30 @@ void main() {
             second.coauthor.name.eq('George Sand');
           },
         )
-        .order(column: (first, second) => first.id);
+        .order(column: (first, _) => first.id);
 
     // Act
     final rows = query.get();
 
     // Assert
-    expect(
-      [for (final row in rows) '${row.first.name}: ${row.second?.title}'],
-      ['Victor Hugo: Notre-Dame de Paris', 'George Sand: null', 'Anonymous: null'],
-    );
+    expect(rows.map((row) => '${row.first.name}: ${row.second?.title}').toList(), [
+      'Victor Hugo: Notre-Dame de Paris',
+      'George Sand: null',
+      'Anonymous: null',
+    ]);
   });
 
   test('a join of three tables, the third one left', () {
     // Arrange
     final query = booksWithAuthors()
-        .leftJoin(other: db.loans, on: (first, second, third) => third.isbn.eqColumn(first.isbn))
-        .where((first, second, third) => second.name.eq('George Sand'));
+        .leftJoin(other: db.loans, on: (first, _, third) => third.isbn.eqColumn(first.isbn))
+        .where((_, second, _) => second.name.eq('George Sand'));
 
     // Act
     final rows = query.get();
     final none = booksWithAuthors()
-        .leftJoin(other: db.loans, on: (first, second, third) => third.isbn.eqColumn(first.isbn))
-        .where((first, second, third) => first.title.eq('Les Contemplations'))
+        .leftJoin(other: db.loans, on: (first, _, third) => third.isbn.eqColumn(first.isbn))
+        .where((first, _, _) => first.title.eq('Les Contemplations'))
         .first();
 
     // Assert
@@ -177,24 +179,21 @@ void main() {
   test('each side reads its related rows and its lists, in one statement '
       'per list', () {
     // Arrange
-    final query = booksWithAuthors().where((first, second) => first.isbn.eq('111'));
+    final query = booksWithAuthors().where((first, _) => first.isbn.eq('111'));
 
     // Act
     late final List<Joined2<Book, Author>> rows;
     final statements = statementsDuring(database: db.database, action: () => rows = query.get());
-    final bare = statementsDuring(
-      database: db.database,
-      action: () => query.without((first, second) => first.tags).get(),
-    );
+    final bare = statementsDuring(database: db.database, action: () => query.without((first, _) => first.tags).get());
 
     // Assert
-    expect([for (final tag in rows.single.first.tags) tag.label], ['novel', 'classic']);
+    expect(rows.single.first.tags.map((tag) => tag.label).toList(), ['novel', 'classic']);
     expect(rows.single.second.country?.name, 'France');
     expect(statements, hasLength(2));
     expect(bare, hasLength(1));
   });
 
-  test('a watch of a join reads again when a table of either side '
+  test('a stream of a join reads again when a table of either side '
       'changes', () async {
     // Arrange
     final counts = <int>[];
@@ -220,7 +219,7 @@ void main() {
     final books = db.books;
 
     // Act
-    void join() => books.join(other: db.loans, on: (first, second) {});
+    void join() => books.join(other: db.loans, on: (_, _) {});
 
     // Assert
     expect(join, throwsA(isA<DatabaseEmptyFilterError>()));
@@ -231,7 +230,7 @@ void main() {
     const text = "x'); DROP TABLE library_books; --";
 
     // Act
-    final count = booksWithAuthors().where((first, second) => second.name.eq(text)).count();
+    final count = booksWithAuthors().where((_, second) => second.name.eq(text)).count();
 
     // Assert
     expect(count, 0);

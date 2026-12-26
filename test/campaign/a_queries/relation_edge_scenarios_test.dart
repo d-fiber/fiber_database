@@ -46,13 +46,13 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    seed = await LibrarySeed.open(leases);
+    seed = await LibrarySeed.seed(leases);
     db = seed.db;
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
-  List<String> titles(List<Book> books) => [for (final book in books) book.title];
+  List<String> titles(List<Book> books) => books.map((book) => book.title).toList();
 
   group('the columns of a nullable relation', () {
     test('order the rows without a related row first, ascending, and last, '
@@ -152,19 +152,19 @@ void main() {
       final none = db.authors.where((a) => a.name.eq('Nobody')).including((a) => a.booksAsAuthor).first();
 
       // Assert
-      expect([for (final row in all) row.items.length], [3, 1, 0]);
+      expect(all.map((row) => row.items.length).toList(), [3, 1, 0]);
       expect(limited.single.value.name, 'Victor Hugo');
       expect(none, isNull);
     });
   });
 
   group('keys', () {
-    test('find of a key no row holds answers null, for every kind of key', () {
+    test('key().get of a key no row holds answers null, for every kind of key', () {
       // Act
-      final book = db.books.find(const BookId(999));
-      final author = db.authors.find(const AuthorId(-1));
-      final country = db.countries.find('zz');
-      final empty = db.countries.find('');
+      final book = db.books.key(const BookId(999)).get();
+      final author = db.authors.key(const AuthorId(-1)).get();
+      final country = db.countries.key('zz').get();
+      final empty = db.countries.key('').get();
 
       // Assert
       expect(book, isNull);
@@ -196,14 +196,14 @@ void main() {
             a.country.id.eq('fr');
             b.pages.gt(0);
           })
-          .order(column: (a, b) => a.name)
-          .order(column: (a, b) => b.pages, isDescending: true)
+          .order(column: (a, _) => a.name)
+          .order(column: (_, b) => b.pages, isDescending: true)
           .offset(1)
           .limit(2)
           .get();
 
       // Assert
-      expect([for (final row in rows) row.second.title], ['Notre-Dame de Paris', 'Les Contemplations']);
+      expect(rows.map((row) => row.second.title).toList(), ['Notre-Dame de Paris', 'Les Contemplations']);
     });
 
     test('first, count and exists of a join follow its limit, and a limit '
@@ -211,7 +211,7 @@ void main() {
       // Arrange
       final join = db.authors
           .join(other: db.books, on: (a, b) => b.author.id.eqColumn(a.id))
-          .order(column: (a, b) => b.title);
+          .order(column: (_, b) => b.title);
 
       // Act
       final first = join.first();
@@ -232,11 +232,11 @@ void main() {
       // Act
       final inner = db.authors
           .join(other: db.books, on: (a, b) => b.author.id.eqColumn(a.id))
-          .order(column: (a, b) => a.id)
+          .order(column: (a, _) => a.id)
           .countPerFirst();
       final left = db.authors
           .leftJoin(other: db.books, on: (a, b) => b.author.id.eqColumn(a.id))
-          .order(column: (a, b) => a.id)
+          .order(column: (a, _) => a.id)
           .countPerFirst();
       final unmatched = db.authors
           .leftJoin(other: db.books, on: (a, b) => b.author.id.eqColumn(a.id))
@@ -244,8 +244,8 @@ void main() {
           .get();
 
       // Assert
-      expect([for (final row in inner) row.count], [3, 1]);
-      expect([for (final row in left) row.count], [3, 1, 0]);
+      expect(inner.map((row) => row.count).toList(), [3, 1]);
+      expect(left.map((row) => row.count).toList(), [3, 1, 0]);
       expect(unmatched.single.first.name, 'Anonymous');
       expect(unmatched.single.second, isNull);
     });
@@ -254,7 +254,7 @@ void main() {
   group('converters and enums that fail on read', () {
     late CatalogTables catalog;
 
-    setUp(() async => catalog = await openCatalog(leases));
+    setUp(() async => catalog = await initializeCatalog(leases));
 
     test('a value its converter cannot read makes every read of that row '
         'throw, while the reads of other columns go on', () {
@@ -264,7 +264,7 @@ void main() {
       catalog.database.execute("UPDATE catalog_novels SET price = 'garbage' WHERE id = ?", [novel.id]);
 
       // Act
-      Object? find() => catalog.novels.find(novel.id);
+      Object? find() => catalog.novels.key(novel.id).get();
       Object? get() => catalog.novels.all.get();
       final count = catalog.novels.all.count();
       final titles = catalog.novels.all.select((o) => o.title).get();
@@ -284,7 +284,7 @@ void main() {
       catalog.database.execute('UPDATE catalog_novels SET genre = 99 WHERE id = ?', [novel.id]);
 
       // Act
-      Object? find() => catalog.novels.find(novel.id);
+      Object? find() => catalog.novels.key(novel.id).get();
       Object? group() => catalog.novels.groupBy((o) => o.genre).count().get();
 
       // Assert
@@ -298,7 +298,7 @@ void main() {
       catalog.database.execute("UPDATE catalog_writers SET homepage = 'http://[' WHERE id = ?", [writer.id]);
 
       // Act
-      Object? find() => catalog.writers.find(writer.id);
+      Object? find() => catalog.writers.key(writer.id).get();
 
       // Assert
       expect(find, throwsFormatException);
@@ -320,7 +320,7 @@ void main() {
           inside = db.books.all.count();
           insideJoin = db.authors
               .join(other: db.books, on: (a, b) => b.author.id.eqColumn(a.id))
-              .where((a, b) => b.title.eq('Lost'))
+              .where((_, b) => b.title.eq('Lost'))
               .count();
           insideFilter = db.books.where((b) => b.title.eq('Lost')).count();
           throw const FormatException('undo');

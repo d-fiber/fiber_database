@@ -42,7 +42,7 @@ import '../../support/builder/history_replay.dart';
 import '../../support/builder/sources.dart';
 import '../../support/builder/tables_fixture.dart';
 
-String _note(List<String> fields, {String annotation = '@Table()', String key = 'final int id;'}) =>
+String _note({required List<String> fields, String annotation = '@Table()', String key = 'final int id;'}) =>
     simpleModel(className: 'Note', fields: fields, annotation: annotation, key: key);
 
 const String _trash = '@Table(isSoftDelete: true)';
@@ -93,7 +93,7 @@ void main() {
       final outcome = await fixture.build(
         scenario: 'live_unique',
         files: {
-          'note.dart': _note(['@Unique()\n  final String email;'], annotation: _trash),
+          'note.dart': _note(fields: ['@Unique()\n  final String email;'], annotation: _trash),
         },
       );
       final database = replayed(history: outcome.history!);
@@ -114,10 +114,10 @@ void main() {
 
     test('a unique group leaves the trash out too', () async {
       // Arrange
-      final model = _note([
-        'final String a;',
-        'final String b;',
-      ], annotation: "@Table(isSoftDelete: true, unique: [Index(['a', 'b'])])");
+      final model = _note(
+        fields: ['final String a;', 'final String b;'],
+        annotation: "@Table(isSoftDelete: true, unique: [Index(['a', 'b'])])",
+      );
 
       // Act
       final outcome = await fixture.build(scenario: 'live_group', files: {'note.dart': model});
@@ -136,8 +136,8 @@ void main() {
     test('a table without soft delete keeps a full unique index, and a soft '
         'delete without @Unique records nothing about it', () async {
       // Arrange
-      final plain = _note(['@Unique()\n  final String email;']);
-      final trashed = _note(['final String email;'], annotation: _trash);
+      final plain = _note(fields: ['@Unique()\n  final String email;']);
+      final trashed = _note(fields: ['final String email;'], annotation: _trash);
 
       // Act
       final first = await fixture.build(scenario: 'full_unique', files: {'note.dart': plain});
@@ -153,7 +153,7 @@ void main() {
         'version, and the rows stored stay', () async {
       // Arrange
       final model = {
-        'note.dart': _note(['@Unique()\n  final String email;'], annotation: _trash),
+        'note.dart': _note(fields: ['@Unique()\n  final String email;'], annotation: _trash),
       };
       await fixture.build(scenario: 'older', files: model);
       final older = fixture
@@ -188,12 +188,15 @@ void main() {
         'partial, in the same version', () async {
       // Arrange
       final fields = ['@Unique()\n  final String email;'];
-      await fixture.build(scenario: 'trash_later', files: {'note.dart': _note(fields)});
+      await fixture.build(
+        scenario: 'trash_later',
+        files: {'note.dart': _note(fields: fields)},
+      );
 
       // Act
       final outcome = await fixture.build(
         scenario: 'trash_later',
-        files: {'note.dart': _note(fields, annotation: _trash)},
+        files: {'note.dart': _note(fields: fields, annotation: _trash)},
       );
       final database = replayed(history: outcome.history!);
       addTearDown(database.close);
@@ -210,7 +213,7 @@ void main() {
       await fixture.build(
         scenario: 'first_unique',
         files: {
-          'note.dart': _note(['final String text;'], annotation: _trash),
+          'note.dart': _note(fields: ['final String text;'], annotation: _trash),
         },
       );
 
@@ -218,7 +221,7 @@ void main() {
       final outcome = await fixture.build(
         scenario: 'first_unique',
         files: {
-          'note.dart': _note(['final String text;', '@Unique()\n  final String? slug;'], annotation: _trash),
+          'note.dart': _note(fields: ['final String text;', '@Unique()\n  final String? slug;'], annotation: _trash),
         },
       );
       final database = replayed(history: outcome.history!);
@@ -238,7 +241,7 @@ void main() {
         final outcome = await fixture.build(
           scenario: 'module_$module',
           files: {
-            'note.dart': _note(['final String text;']),
+            'note.dart': _note(fields: ['final String text;']),
           },
           module: module,
         );
@@ -255,7 +258,7 @@ void main() {
       await fixture.build(
         scenario: 'all_gone',
         files: {
-          'note.dart': _note(['final String text;']),
+          'note.dart': _note(fields: ['final String text;']),
         },
       );
 
@@ -313,7 +316,11 @@ final class Note {
         usage: '''
 import 'database.tables.g.dart';
 
-Future<void> use() async => (await NotesTables.inMemory()).close();
+Future<void> use() async {
+  final tables = NotesTables();
+  await tables.initialize(isInMemory: true);
+  await tables.dispose();
+}
 ''',
       );
       final database = replayed(history: outcome.history!);
@@ -332,7 +339,7 @@ Future<void> use() async => (await NotesTables.inMemory()).close();
 
     test('one model removed with allow_drop_tables drops its table only', () async {
       // Arrange
-      final tag = _note(['final String text;']);
+      final tag = _note(fields: ['final String text;']);
       final both = tag.replaceFirst(
         '@Table()',
         '@Table()\nfinal class Tag {\n  const Tag({required this.id});\n\n'
@@ -354,7 +361,7 @@ Future<void> use() async => (await NotesTables.inMemory()).close();
     test('that the inserts always write is recorded with no statement', () async {
       // Arrange
       String model(String value) =>
-          _note(['final int count;']).replaceFirst('required this.count', 'this.count = $value');
+          _note(fields: ['final int count;']).replaceFirst('required this.count', 'this.count = $value');
       await fixture.build(scenario: 'default', files: {'note.dart': model('1')});
 
       // Act
@@ -454,13 +461,13 @@ Future<void> use() async => (await NotesTables.inMemory()).close();
       await fixture.build(
         scenario: 'created',
         files: {
-          'note.dart': _note(['final String text;']),
+          'note.dart': _note(fields: ['final String text;']),
         },
       );
       final outcome = await fixture.build(
         scenario: 'created',
         files: {
-          'note.dart': _note(['final String text;', '@CreatedAt()\n  final DateTime at;']),
+          'note.dart': _note(fields: ['final String text;', '@CreatedAt()\n  final DateTime at;']),
         },
       );
       final database = replayed(history: outcome.history!, version: 1);
@@ -486,17 +493,19 @@ Future<void> use() async => (await NotesTables.inMemory()).close();
       await fixture.build(
         scenario: 'stamped',
         files: {
-          'note.dart': _note(['@UpdatedAt()\n  final DateTime updated;']),
+          'note.dart': _note(fields: ['@UpdatedAt()\n  final DateTime updated;']),
         },
       );
       final outcome = await fixture.build(
         scenario: 'stamped',
         files: {
-          'note.dart': _note([
-            '@UpdatedAt()\n  final DateTime updated;',
-            '@CreatedAt()\n  final DateTime created;',
-            '@Version()\n  final int version;',
-          ]),
+          'note.dart': _note(
+            fields: [
+              '@UpdatedAt()\n  final DateTime updated;',
+              '@CreatedAt()\n  final DateTime created;',
+              '@Version()\n  final int version;',
+            ],
+          ),
         },
       );
       final database = replayed(history: outcome.history!, version: 1);
@@ -544,7 +553,7 @@ Future<void> use() async => (await NotesTables.inMemory()).close();
       await fixture.build(
         scenario: 'stamp_refused',
         files: {
-          'note.dart': _note(['final String text;']),
+          'note.dart': _note(fields: ['final String text;']),
         },
       );
 
@@ -552,7 +561,7 @@ Future<void> use() async => (await NotesTables.inMemory()).close();
       final outcome = await fixture.build(
         scenario: 'stamp_refused',
         files: {
-          'note.dart': _note(['final int text;', '@CreatedAt()\n  final DateTime at;']),
+          'note.dart': _note(fields: ['final int text;', '@CreatedAt()\n  final DateTime at;']),
         },
       );
 

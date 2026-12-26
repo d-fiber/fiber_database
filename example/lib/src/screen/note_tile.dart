@@ -33,9 +33,7 @@ import 'package:material_ui/material_ui.dart';
 
 final class NoteTile extends StatelessWidget {
   final Note note;
-
   final VoidCallback onTogglePin;
-
   final VoidCallback onDelete;
 
   const NoteTile({required this.note, required this.onTogglePin, required this.onDelete, super.key});

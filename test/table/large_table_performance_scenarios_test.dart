@@ -43,16 +43,16 @@ import '../support/tables/values/priority.dart';
 
 /// Runs [action] and answers how long it took, in microseconds.
 int timedMicros(void Function() action) {
-  final watch = Stopwatch()..start();
+  final stopwatch = Stopwatch()..start();
   action();
-  return watch.elapsedMicroseconds;
+  return stopwatch.elapsedMicroseconds;
 }
 
 /// Runs [action] and answers how long it took, in milliseconds.
 int timed(void Function() action) {
-  final watch = Stopwatch()..start();
+  final stopwatch = Stopwatch()..start();
   action();
-  return watch.elapsedMilliseconds;
+  return stopwatch.elapsedMilliseconds;
 }
 
 void main() {
@@ -62,10 +62,10 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      stress = await openStress(leases: leases);
+      stress = await initializeStress(leases: leases);
     });
 
-    tearDown(() => leases.releaseAll());
+    tearDown(() => leases.release());
 
     List<MeasureDraft> drafts(int count) => [
       for (var index = 0; index < count; index++)
@@ -77,12 +77,12 @@ void main() {
         ),
     ];
 
-    test('a hundred thousand rows written with insertAll take under 15 s', () {
+    test('a hundred thousand rows written with all.insert take under 15 s', () {
       // Arrange
       final rows = drafts(100000);
 
       // Act
-      final elapsed = timed(() => stress.measures.insertAll(rows).orThrow());
+      final elapsed = timed(() => stress.measures.all.insert(rows).orThrow());
 
       // Assert
       expect(stress.measures.all.count(), 100000);
@@ -92,7 +92,7 @@ void main() {
     test('a filtered and ordered query of a hundred thousand rows takes '
         'under 3 s with or without an index', () {
       // Arrange
-      stress.measures.insertAll(drafts(100000)).orThrow();
+      stress.measures.all.insert(drafts(100000)).orThrow();
 
       // Act
       late List<Measure> indexed;
@@ -113,14 +113,14 @@ void main() {
       // Assert
       expect(indexed, hasLength(60000));
       expect(plain, hasLength(60000));
-      expect([for (final row in indexed) row.id], [for (final row in plain) row.id]);
+      expect(indexed.map((row) => row.id).toList(), plain.map((row) => row.id).toList());
       expect(withIndex, lessThan(3000));
       expect(withoutIndex, lessThan(3000));
     });
 
     test('ten thousand updates by key in one transaction take under 5 s', () {
       // Arrange
-      final rows = stress.measures.insertAll(drafts(10000)).orThrow();
+      final rows = stress.measures.all.insert(drafts(10000)).orThrow();
 
       // Act
       final elapsed = timed(
@@ -141,7 +141,7 @@ void main() {
       // Arrange
       const count = 20000;
       const rounds = 3;
-      final rows = stress.measures.insertAll(drafts(100)).orThrow();
+      final rows = stress.measures.all.insert(drafts(100)).orThrow();
       final database = stress.lease.database;
       final update = database.prepare('UPDATE stress_measures SET score = score + ? WHERE id = ?');
       final merge = database.prepare(
@@ -162,27 +162,26 @@ void main() {
 
       // Act
       final rawUpdate = best((index) => update.execute([1, rows[index % 100].id]));
-      final typedUpdate = best(
-        (index) => stress.measures.updateByKey(key: rows[index % 100].id, values: (o) => o.incrementScore(1)),
-      );
+      final typedUpdate = best((index) => stress.measures.key(rows[index % 100].id).update((o) => o.incrementScore(1)));
       final rawMerge = best((index) => merge.execute(['low', index % 50, 1, 0, null, null, 1]));
       final typedMerge = best(
-        (index) => stress.counters.mergeBy(
-          draft: Counter(level: Priority.high, day: index % 50, hits: 1),
-          onConflict: (c) => [c.level, c.day],
-          onUpdate: (u) => u.incrementHits(1),
-        ),
+        (index) => stress.counters
+            .unique((c) => [c.level, c.day])
+            .merge(
+              Counter(level: Priority.high, day: index % 50, hits: 1),
+              onUpdate: (u) => u.incrementHits(1),
+            ),
       );
 
       // Assert
       expect(typedUpdate, lessThan(rawUpdate * 3));
       expect(typedMerge, lessThan(rawMerge * 3));
-      expect(stress.counters.find(const CounterKey(level: Priority.high, day: 0))?.hits, count * rounds ~/ 50);
+      expect(stress.counters.key(const CounterKey(level: Priority.high, day: 0)).get()?.hits, count * rounds ~/ 50);
     });
 
     test('ten thousand filtered updates that add take under 5 s', () {
       // Arrange
-      final rows = stress.measures.insertAll(drafts(10000)).orThrow();
+      final rows = stress.measures.all.insert(drafts(10000)).orThrow();
 
       // Act
       final elapsed = timed(
@@ -251,9 +250,10 @@ void main() {
     addTearDown(fixture.dispose);
     final classes = [for (var index = 0; index < 50; index++) 'Table$index'];
     final models = modelFile(
-      [
-        for (final name in classes)
-          '''
+      classes
+          .map(
+            (name) =>
+                '''
 @Table()
 final class $name {
   const $name({required this.id, ${[for (var column = 0; column < 29; column++) 'this.c$column'].join(', ')}});
@@ -261,20 +261,22 @@ final class $name {
   final int id;
 
 ${[
-            for (var column = 0; column < 29; column++) '  final ${['int', 'String', 'double', 'DateTime', 'bool'][column % 5]}? c$column;',
-          ].join('\n')}
+                  for (var column = 0; column < 29; column++) '  final ${['int', 'String', 'double', 'DateTime', 'bool'][column % 5]}? c$column;',
+                ].join('\n')}
 }
 ''',
-      ].join('\n'),
+          )
+          .toList()
+          .join('\n'),
     );
     final files = {'models.dart': models};
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     final first = await fixture.build(scenario: 'wide', files: files);
-    final firstTime = watch.elapsedMilliseconds;
+    final firstTime = stopwatch.elapsedMilliseconds;
     final again = await fixture.build(scenario: 'wide', files: files);
-    final againTime = watch.elapsedMilliseconds - firstTime;
+    final againTime = stopwatch.elapsedMilliseconds - firstTime;
 
     // Assert
     expect(first.error, isNull, reason: '$first');

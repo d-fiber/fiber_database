@@ -125,18 +125,22 @@ void main() {
     );
   });
 
-  test('a recovery compares by its reason, file and time and describes them', () {
+  test('a recovery compares by its reason, files and time and describes them', () {
     // Arrange
     final at = DateTime.utc(2026, 1, 2);
-    final recovery = DatabaseRecovery(reason: DatabaseRecoveryReason.keyLost, quarantined: 'app.sqlite.old', at: at);
+    DatabaseRecovery recoveryOf({
+      DatabaseRecoveryReason reason = DatabaseRecoveryReason.keyLost,
+      String path = 'app.sqlite',
+    }) => DatabaseRecovery(reason: reason, path: path, quarantined: 'app.sqlite.old', at: at);
 
     // Assert
     _expectValue(
-      value: recovery,
-      same: DatabaseRecovery(reason: DatabaseRecoveryReason.keyLost, quarantined: 'app.sqlite.old', at: at),
-      other: DatabaseRecovery(reason: DatabaseRecoveryReason.unreadable, quarantined: 'app.sqlite.old', at: at),
+      value: recoveryOf(),
+      same: recoveryOf(),
+      other: recoveryOf(reason: DatabaseRecoveryReason.unreadable),
     );
-    expect('$recovery', contains('keyLost: the unreadable file was moved to app.sqlite.old'));
+    expect(recoveryOf(), isNot(recoveryOf(path: 'other.sqlite')));
+    expect('${recoveryOf()}', contains('keyLost: the unreadable file app.sqlite was moved to app.sqlite.old'));
   });
 
   test('a module history compares by its module and versions', () {
@@ -164,7 +168,7 @@ void main() {
     final rules = <ValueRule>[TextLength(min: one, max: 3), Range(min: one), Matches('[a-z]+$one')];
 
     // Act
-    final descriptions = [for (final rule in rules) rule.description];
+    final descriptions = rules.map((rule) => rule.description).toList();
 
     // Assert
     expect(descriptions, ['from 1 to 3 characters', 'a number from 1 to any', 'a text matching [a-z]+1']);
@@ -192,7 +196,7 @@ void main() {
     ];
 
     // Act
-    final generations = [for (final constructor in constructors) constructor().generation];
+    final generations = constructors.map((constructor) => constructor().generation).toList();
 
     // Assert
     expect(generations, [
@@ -241,7 +245,7 @@ void main() {
     ];
 
     // Act
-    final aliases = [for (final item in conditions) item.aliases];
+    final aliases = conditions.map((item) => item.aliases).toList();
     final either = const condition.Disjunction(conditions).aliases;
 
     // Assert
@@ -293,7 +297,7 @@ void main() {
     expect(value.value, 1);
     expect(stored.stored, '1');
     expect(now.isNow, isTrue);
-    expect([for (final storage in storages) storage().isByIndex], [false, true]);
+    expect(storages.map((storage) => storage().isByIndex).toList(), [false, true]);
   });
 
   test('a refused import names its problem and its detail', () {

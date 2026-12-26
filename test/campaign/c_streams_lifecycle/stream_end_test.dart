@@ -45,14 +45,15 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('the end of a stream', () {
-    test('comes when its tables close, while another module keeps the '
+    test('comes when its tables are disposed, while another module keeps the '
         'database open and writes nothing', () async {
       // Arrange
-      await openStress(leases: leases);
-      final notes = await NotesTables.open();
+      await initializeStress(leases: leases);
+      final notes = NotesTables();
+      await notes.initialize();
       final changes = TableChanges.of(notes.database);
       final events = <String>[];
       final done = Completer<void>();
@@ -64,19 +65,20 @@ void main() {
       await pumpEventQueue();
 
       // Act
-      notes.close();
+      await notes.dispose();
       await done.future.timeout(const Duration(seconds: 1));
 
       // Assert
       expect(events, ['rows 0']);
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
       expect(Database.isInitialized.value, isTrue);
     });
 
-    test('comes for every kind of query of the closed tables', () async {
+    test('comes for every kind of query of the disposed tables', () async {
       // Arrange
-      await openStress(leases: leases);
-      final notes = await NotesTables.open();
+      await initializeStress(leases: leases);
+      final notes = NotesTables();
+      await notes.initialize();
       final changes = TableChanges.of(notes.database);
       final streams = <Stream<Object?>>[
         notes.notes.all.stream(),
@@ -84,28 +86,30 @@ void main() {
         notes.notes.groupBy((o) => o.priority).count().stream(),
         notes.notes.join(other: notes.folders, on: (first, second) => first.folderId.eqColumn(second.id)).stream(),
       ];
-      final ends = [for (final stream in streams) stream.drain<void>()];
+      final ends = streams.map((stream) => stream.drain<void>()).toList();
+      final lease = notes.lease;
       await pumpEventQueue();
 
       // Act
-      notes.close();
+      await notes.dispose();
       await Future.wait(ends).timeout(const Duration(seconds: 1));
 
       // Assert
-      expect(changes.isWatched, isFalse);
-      expect(notes.lease.releaseCallbacks, 0);
+      expect(changes.isFollowed, isFalse);
+      expect(lease.releaseCallbacks, 0);
     });
 
     test('leaves the streams of another lease of the same module going', () async {
       // Arrange
-      final kept = await openNotes(leases: leases);
-      final closed = await NotesTables.open();
+      final kept = await initializeNotes(leases: leases);
+      final closed = NotesTables();
+      await closed.initialize();
       final sizes = <int>[];
       final subscription = kept.notes.all.stream().listen((rows) => sizes.add(rows.length));
       await pumpEventQueue();
 
       // Act
-      closed.close();
+      await closed.dispose();
       kept.notes.insert(const NoteDraft(text: 'a'));
       await pumpEventQueue();
       await subscription.cancel();
@@ -117,7 +121,8 @@ void main() {
     test('comes when the database closes, a read waiting in its microtask '
         'is dropped', () async {
       // Arrange
-      final notes = await NotesTables.open(database: sqlite3.openInMemory());
+      final notes = NotesTables();
+      await notes.initialize(database: sqlite3.openInMemory());
       final events = <String>[];
       final done = Completer<void>();
       notes.notes.all.stream().listen(
@@ -129,17 +134,18 @@ void main() {
 
       // Act
       notes.notes.insert(const NoteDraft(text: 'a'));
-      notes.close();
+      await notes.dispose();
       await done.future.timeout(const Duration(seconds: 1));
 
       // Assert
       expect(events, ['rows 0']);
     });
 
-    test('a listener that closes the tables while it is given rows ends '
+    test('a listener that disposes the tables while it is given rows ends '
         'cleanly', () async {
       // Arrange
-      final notes = await NotesTables.open(database: sqlite3.openInMemory());
+      final notes = NotesTables();
+      await notes.initialize(database: sqlite3.openInMemory());
       final events = <String>[];
       final done = Completer<void>();
 
@@ -147,7 +153,7 @@ void main() {
       notes.notes.all.stream().listen(
         (rows) {
           events.add('rows ${rows.length}');
-          notes.close();
+          unawaited(notes.dispose());
         },
         onError: (Object error) => events.add('${error.runtimeType}'),
         onDone: done.complete,
@@ -159,59 +165,62 @@ void main() {
       expect(Database.isInitialized.value, isFalse);
     });
 
-    test('a stream made after the close gives the typed error, then ends', () async {
+    test('a stream made after the dispose gives the typed error, then ends', () async {
       // Arrange
-      final notes = await NotesTables.open(database: sqlite3.openInMemory());
-      notes.close();
+      final notes = NotesTables();
+      await notes.initialize(database: sqlite3.openInMemory());
+      await notes.dispose();
       final events = <String>[];
       final done = Completer<void>();
 
       // Act
       notes.notes.all.stream().listen(
-        (rows) => events.add('rows'),
+        (_) => events.add('rows'),
         onError: (Object error) => events.add('${error.runtimeType}'),
         onDone: done.complete,
       );
       await done.future.timeout(const Duration(seconds: 1));
 
       // Assert
-      expect(events, ['DatabaseLeaseReleasedError']);
+      expect(events, ['NotInitializedError']);
     });
 
-    test('a stream made before the close and listened after it gives the '
+    test('a stream made before the dispose and listened after it gives the '
         'typed error, then ends, even when the database opened again', () async {
       // Arrange
-      final notes = await NotesTables.open(database: sqlite3.openInMemory());
+      final notes = NotesTables();
+      await notes.initialize(database: sqlite3.openInMemory());
       final stream = notes.notes.all.stream();
-      notes.close();
-      await openNotes(leases: leases);
+      await notes.dispose();
+      await initializeNotes(leases: leases);
       final events = <String>[];
       final done = Completer<void>();
 
       // Act
       stream.listen(
-        (rows) => events.add('rows'),
+        (_) => events.add('rows'),
         onError: (Object error) => events.add('${error.runtimeType}'),
         onDone: done.complete,
       );
       await done.future.timeout(const Duration(seconds: 1));
 
       // Assert
-      expect(events, ['DatabaseLeaseReleasedError']);
+      expect(events, ['NotInitializedError']);
     });
 
     test('a stream of a database that opened again does not see the old '
         'tables close', () async {
       // Arrange
-      final first = await NotesTables.open(database: sqlite3.openInMemory());
-      first.close();
-      final second = await openNotes(leases: leases);
+      final first = NotesTables();
+      await first.initialize(database: sqlite3.openInMemory());
+      await first.dispose();
+      final second = await initializeNotes(leases: leases);
       final sizes = <int>[];
       final subscription = second.notes.all.stream().listen((rows) => sizes.add(rows.length));
       await pumpEventQueue();
 
       // Act
-      first.close();
+      await first.dispose();
       second.notes.insert(const NoteDraft(text: 'a'));
       await pumpEventQueue();
       await subscription.cancel();
@@ -220,16 +229,17 @@ void main() {
       expect(sizes, [0, 1]);
     });
 
-    test('a paused listener still ends when the tables close', () async {
+    test('a paused listener still ends when the tables are disposed', () async {
       // Arrange
-      final notes = await NotesTables.open(database: sqlite3.openInMemory());
+      final notes = NotesTables();
+      await notes.initialize(database: sqlite3.openInMemory());
       final done = Completer<void>();
       final subscription = notes.notes.all.stream().listen((_) {}, onDone: done.complete);
       await pumpEventQueue();
       subscription.pause();
 
       // Act
-      notes.close();
+      await notes.dispose();
       subscription.resume();
       await done.future.timeout(const Duration(seconds: 1));
       await subscription.cancel();
@@ -242,14 +252,15 @@ void main() {
   group('a stream of another module', () {
     test('ends with its own tables only', () async {
       // Arrange
-      final stress = await openStress(leases: leases);
-      final notes = await NotesTables.open();
+      final stress = await initializeStress(leases: leases);
+      final notes = NotesTables();
+      await notes.initialize();
       final sizes = <int>[];
       final subscription = stress.measures.all.stream().listen((rows) => sizes.add(rows.length));
       await pumpEventQueue();
 
       // Act
-      notes.close();
+      await notes.dispose();
       stress.measures.insert(const MeasureDraft());
       await pumpEventQueue();
       await subscription.cancel();

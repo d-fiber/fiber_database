@@ -34,30 +34,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/encrypted_notes.dart';
 
-void main() {
-  testWidgets('the screen adds, filters, pins and deletes notes', (tester) async {
-    final file = EncryptedNotes();
-    addTearDown(file.delete);
-    final tables = await tester.runAsync(file.open);
-    await tester.pumpWidget(MaterialApp(home: NotesScreen(tables: tables!)));
-    for (final text in ['Buy milk', 'Call Ada']) {
-      await tester.enterText(find.byKey(const Key('new note')), text);
-      await tester.tap(find.byTooltip('Add'));
-      await tester.pumpAndSettle();
-    }
+void main() => testWidgets('the screen adds, filters, pins and deletes notes', (tester) async {
+  final file = EncryptedNotes();
+  addTearDown(file.delete);
+  final tables = await tester.runAsync(file.initializeTables);
+  await tester.pumpWidget(MaterialApp(home: NotesScreen(tables: tables!)));
+  for (final text in ['Buy milk', 'Call Ada']) {
+    await tester.enterText(find.byKey(const Key('new note')), text);
+    await tester.tap(find.byTooltip('Add'));
+    await tester.pumpAndSettle();
+  }
 
-    await tester.tap(find.byTooltip('Pin').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pinned only'));
-    await tester.pumpAndSettle();
-    final pinnedOnly = find.byType(ListTile).evaluate().length;
-    await tester.tap(find.byTooltip('Delete'));
-    await tester.pumpAndSettle();
-    final afterDelete = find.byType(ListTile).evaluate().length;
-    await tester.pumpWidget(const SizedBox());
+  await tester.tap(find.byTooltip('Pin').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Pinned only'));
+  await tester.pumpAndSettle();
+  final pinnedOnly = find.byType(ListTile).evaluate().length;
+  await tester.tap(find.byTooltip('Delete'));
+  await tester.pumpAndSettle();
+  final afterDelete = find.byType(ListTile).evaluate().length;
+  await tester.pumpWidget(const SizedBox());
 
-    expect(pinnedOnly, 1);
-    expect(afterDelete, 0);
-    expect(Database.isInitialized.value, isFalse);
-  });
-}
+  expect(pinnedOnly, 1);
+  expect(afterDelete, 0);
+  expect(Database.isInitialized.value, isFalse);
+});

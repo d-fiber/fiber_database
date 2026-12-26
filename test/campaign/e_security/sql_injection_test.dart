@@ -67,22 +67,22 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('values', () {
     late NotesTables db;
 
-    setUp(() async => db = await openNotes(leases: leases));
+    setUp(() async => db = await initializeNotes(leases: leases));
 
     test('a text written like SQL is stored and read back as it is', () {
       // Arrange
-      final written = [for (final attack in _attacks) db.folders.insert(FolderDraft('name $attack')).orThrow()];
+      final written = _attacks.map((attack) => db.folders.insert(FolderDraft('name $attack')).orThrow()).toList();
 
       // Act
       final read = db.folders.all.get();
 
       // Assert
-      expect(read.map((folder) => folder.name), [for (final folder in written) folder.name]);
+      expect(read.map((folder) => folder.name), written.map((folder) => folder.name).toList());
       expect(hasTable(database: db.lease.database, name: 'notes_folders'), isTrue);
     });
 
@@ -94,7 +94,7 @@ void main() {
       }
 
       // Act
-      final found = [for (final attack in _attacks) db.folders.where((f) => f.name.eq(attack)).get()];
+      final found = _attacks.map((attack) => db.folders.where((f) => f.name.eq(attack)).get()).toList();
 
       // Assert
       for (var index = 0; index < _attacks.length; index++) {
@@ -112,9 +112,8 @@ void main() {
       db.folders.insert(const FolderDraft('C:Path')).orThrow();
 
       // Act
-      List<String> find(String text) => [
-        for (final folder in db.folders.where((f) => f.name.containsIgnoringCase(text)).get()) folder.name,
-      ];
+      List<String> find(String text) =>
+          db.folders.where((f) => f.name.containsIgnoringCase(text)).get().map((folder) => folder.name).toList();
 
       // Assert
       expect(find('0%'), ['100% sure']);
@@ -148,7 +147,7 @@ void main() {
 
       // Act
       final found = db.folders.where((f) => f.name.isIn(names)).count();
-      final none = db.folders.where((f) => f.name.isIn([for (final n in names) '$n!'])).count();
+      final none = db.folders.where((f) => f.name.isIn(names.map((n) => '$n!').toList())).count();
 
       // Assert
       expect(found, 150);
@@ -159,7 +158,7 @@ void main() {
   group('search', () {
     late CatalogTables db;
 
-    setUp(() async => db = await openCatalog(leases));
+    setUp(() async => db = await initializeCatalog(leases));
 
     test('a search made of FTS operators and quotes never fails and finds '
         'the words', () {
@@ -182,7 +181,7 @@ void main() {
   group('backups', () {
     late NotesTables db;
 
-    setUp(() async => db = await openNotes(leases: leases));
+    setUp(() async => db = await initializeNotes(leases: leases));
 
     test('a table backup of the table of the module versions is refused '
         'and leaves the versions as they were', () {
@@ -402,7 +401,12 @@ void main() {
       ];
 
       // Act
-      final creations = [for (final name in names) () => ModuleName(name)];
+      final creations = names
+          .map(
+            (name) =>
+                () => ModuleName(name),
+          )
+          .toList();
 
       // Assert
       for (final create in creations) {
@@ -427,7 +431,7 @@ void main() {
 
     test('the inspector refuses a table name written like SQL', () async {
       // Arrange
-      final db = await openNotes(leases: leases);
+      final db = await initializeNotes(leases: leases);
 
       // Act
       Object? error;

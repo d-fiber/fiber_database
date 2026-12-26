@@ -54,7 +54,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   Sample sampleOf({required String id, double? maybeReal}) => Sample(
     id: id,
@@ -72,7 +72,7 @@ void main() {
 
   test('an insert answers the key SQLite gave without reading the row back', () async {
     // Arrange
-    final notes = await openNotes(leases: leases);
+    final notes = await initializeNotes(leases: leases);
 
     // Act
     late final Folder first;
@@ -87,13 +87,13 @@ void main() {
 
     // Assert
     expect([first.id, second.id], [1, 2]);
-    expect(notes.folders.find(2)?.name, 'b');
+    expect(notes.folders.key(2).get()?.name, 'b');
     expect(statements.where((sql) => sql.contains('RETURNING')), isEmpty);
   });
 
   test('a row id key is given by SQLite, without reading the row back', () async {
     // Arrange
-    final stress = await openStress(leases: leases);
+    final stress = await initializeStress(leases: leases);
     final first = stress.marks.insert(const MarkDraft('a')).orThrow();
 
     // Act
@@ -105,17 +105,17 @@ void main() {
 
     // Assert
     expect([first.id, second.id], [1, 2]);
-    expect(stress.marks.find(2)?.label, 'b');
+    expect(stress.marks.key(2).get()?.label, 'b');
     expect(statements.where((sql) => sql.contains('RETURNING')), isEmpty);
     expect(statements.where((sql) => sql.contains('sqlite_sequence')), isEmpty);
   });
 
   test('a row id key may give back the key of the last row deleted', () async {
     // Arrange
-    final stress = await openStress(leases: leases);
+    final stress = await initializeStress(leases: leases);
     stress.marks.insert(const MarkDraft('a')).orThrow();
     final last = stress.marks.insert(const MarkDraft('b')).orThrow();
-    stress.marks.delete(last);
+    stress.marks.key(last.id).delete();
 
     // Act
     final next = stress.marks.insert(const MarkDraft('c')).orThrow();
@@ -128,15 +128,15 @@ void main() {
     );
   });
 
-  test('insertAll runs one statement in one transaction', () async {
+  test('all.insert runs one statement in one transaction', () async {
     // Arrange
-    final notes = await openNotes(leases: leases);
+    final notes = await initializeNotes(leases: leases);
     const drafts = [FolderDraft('a'), FolderDraft('b'), FolderDraft('c')];
 
     // Act
     final statements = statementsDuring(
       database: notes.lease.database,
-      action: () => notes.folders.insertAll(drafts).orThrow(),
+      action: () => notes.folders.all.insert(drafts).orThrow(),
     );
 
     // Assert
@@ -146,34 +146,34 @@ void main() {
     expect(notes.folders.all.count(), 3);
   });
 
-  test('an upsert of a row the table knows whole reads nothing back', () async {
+  test('a save of a row the table knows whole reads nothing back', () async {
     // Arrange
-    final library = await openLibrary(leases: leases);
-    library.countries.upsert(const Country(id: 'fr', name: 'France'));
+    final library = await initializeLibrary(leases: leases);
+    library.countries.save(const Country(id: 'fr', name: 'France'));
 
     // Act
     late final Country stored;
     final statements = statementsDuring(
       database: library.lease.database,
-      action: () => stored = library.countries.upsert(const Country(id: 'fr', name: 'République française')).orThrow(),
+      action: () => stored = library.countries.save(const Country(id: 'fr', name: 'République française')).orThrow(),
     );
 
     // Assert
     expect(stored.name, 'République française');
-    expect(library.countries.find('fr')?.name, 'République française');
+    expect(library.countries.key('fr').get()?.name, 'République française');
     expect(statements.where((sql) => sql.contains('RETURNING')), isEmpty);
   });
 
-  test('an upsert of a row with a version reads the row back', () async {
+  test('a save of a row with a version reads the row back', () async {
     // Arrange
-    final catalog = await openCatalog(leases);
+    final catalog = await initializeCatalog(leases);
     final writer = writerOf(db: catalog, name: 'Ann');
 
     // Act
     late final Writer stored;
     final statements = statementsDuring(
       database: catalog.lease.database,
-      action: () => stored = catalog.writers.upsert(writer.copyWith(name: 'Anne')).orThrow(),
+      action: () => stored = catalog.writers.save(writer.copyWith(name: 'Anne')).orThrow(),
     );
 
     // Assert
@@ -184,49 +184,46 @@ void main() {
 
   test('a double that is not a number is answered as null, as stored', () async {
     // Arrange
-    final notes = await openNotes(leases: leases);
+    final notes = await initializeNotes(leases: leases);
 
     // Act
     final inserted = notes.samples.insert(sampleOf(id: 'inserted', maybeReal: double.nan)).orThrow();
-    final upserted = notes.samples.upsert(sampleOf(id: 'upserted', maybeReal: double.nan)).orThrow();
+    final upserted = notes.samples.save(sampleOf(id: 'upserted', maybeReal: double.nan)).orThrow();
 
     // Assert
     expect(inserted.maybeReal, isNull);
     expect(upserted.maybeReal, isNull);
-    expect(notes.samples.find('inserted')?.maybeReal, isNull);
-    expect(notes.samples.find('upserted')?.maybeReal, isNull);
+    expect(notes.samples.key('inserted').get()?.maybeReal, isNull);
+    expect(notes.samples.key('upserted').get()?.maybeReal, isNull);
   });
 
   test('a write after a migration changed its table runs again', () async {
     // Arrange
-    final library = await openLibrary(leases: leases);
-    library.countries.upsert(const Country(id: 'fr', name: 'France'));
+    final library = await initializeLibrary(leases: leases);
+    library.countries.save(const Country(id: 'fr', name: 'France'));
     library.lease.database.execute('ALTER TABLE library_countries ADD COLUMN note TEXT');
 
     // Act
-    final result = library.countries.upsert(const Country(id: 'fr', name: 'République française'));
+    final result = library.countries.save(const Country(id: 'fr', name: 'République française'));
 
     // Assert
     expect(result, isA<Written<Country>>());
-    expect(library.countries.find('fr')?.name, 'République française');
+    expect(library.countries.key('fr').get()?.name, 'République française');
   });
 
   test('the tables of a new lease prepare their own statements', () async {
     // Arrange
-    final first = await openLibrary(leases: leases);
-    first.countries.upsert(const Country(id: 'fr', name: 'France'));
-    leases.releaseAll();
+    final first = await initializeLibrary(leases: leases);
+    first.countries.save(const Country(id: 'fr', name: 'France'));
+    leases.release();
 
     // Act
-    final second = await openLibrary(leases: leases);
-    final result = second.countries.upsert(const Country(id: 'it', name: 'Italia'));
+    final second = await initializeLibrary(leases: leases);
+    final result = second.countries.save(const Country(id: 'it', name: 'Italia'));
 
     // Assert
     expect(result, isA<Written<Country>>());
     expect(second.countries.all.count(), 1);
-    expect(
-      () => first.countries.upsert(const Country(id: 'es', name: 'España')),
-      throwsA(isA<DatabaseLeaseReleasedError>()),
-    );
+    expect(() => first.countries.save(const Country(id: 'es', name: 'España')), throwsA(isA<NotInitializedError>()));
   });
 }

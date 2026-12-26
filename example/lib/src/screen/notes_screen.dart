@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:async';
+
 import 'package:database_example/gen/database/tables.g.dart';
 import 'package:database_example/src/note.dart';
 import 'package:database_example/src/priority.dart';
@@ -62,7 +64,7 @@ final class _NotesScreenState extends State<NotesScreen> {
   @override
   void dispose() {
     _text.dispose();
-    _database.close();
+    unawaited(_database.dispose());
     super.dispose();
   }
 
@@ -105,7 +107,7 @@ final class _NotesScreenState extends State<NotesScreen> {
       .update((o) => o.pinnedAt(note.pinnedAt == null ? DateTime.now() : null));
 
   void _startOver() => _database.transaction(() {
-    _database.notes.all.entireTable().delete();
+    _database.notes.all.delete();
     _database.notes.insert(const NoteDraft(text: 'Welcome'));
   });
 
@@ -138,15 +140,16 @@ final class _NotesScreenState extends State<NotesScreen> {
           child: StreamBuilder<List<Note>>(
             initialData: _firstNotes,
             stream: _notes,
-            builder: (context, snapshot) => ListView(
-              children: [
-                for (final note in snapshot.data ?? const <Note>[])
-                  NoteTile(
-                    note: note,
-                    onTogglePin: () => _togglePin(note),
-                    onDelete: () => _database.notes.delete(note),
-                  ),
-              ],
+            builder: (_, snapshot) => ListView(
+              children: (snapshot.data ?? const <Note>[])
+                  .map(
+                    (note) => NoteTile(
+                      note: note,
+                      onTogglePin: () => _togglePin(note),
+                      onDelete: () => _database.notes.key(note.id).delete(),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
         ),

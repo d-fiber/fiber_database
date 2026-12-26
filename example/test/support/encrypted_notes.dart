@@ -36,20 +36,22 @@ import 'package:flutter_test/flutter_test.dart';
 
 final class EncryptedNotes {
   static const MethodChannel _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
-
   final Directory folder;
-
   final MemoryKeyStore keys = MemoryKeyStore();
 
   EncryptedNotes() : folder = Directory.systemTemp.createTempSync('database_example') {
-    _messenger.setMockMethodCallHandler(_pathProvider, (call) async => folder.path);
+    _messenger.setMockMethodCallHandler(_pathProvider, (_) async => folder.path);
   }
 
   static TestDefaultBinaryMessenger get _messenger => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   File get file => File('${folder.path}/${Database.fileName}');
 
-  Future<DatabaseExampleTables> open() => DatabaseExampleTables.open(keys: keys);
+  Future<DatabaseExampleTables> initializeTables() async {
+    final tables = DatabaseExampleTables();
+    await tables.initialize(keys: keys);
+    return tables;
+  }
 
   void delete() {
     _messenger.setMockMethodCallHandler(_pathProvider, null);

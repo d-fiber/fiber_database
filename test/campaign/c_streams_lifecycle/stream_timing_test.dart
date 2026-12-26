@@ -41,13 +41,13 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    notes = await openNotes(leases: leases);
+    notes = await initializeNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   Stream<List<String>> texts() =>
-      notes.notes.order(column: (o) => o.id).stream().map((rows) => [for (final row in rows) row.text]);
+      notes.notes.order(column: (o) => o.id).stream().map((rows) => rows.map((row) => row.text).toList());
 
   group('the first rows', () {
     test('are read when the listener starts, not when the stream is made', () async {
@@ -170,7 +170,7 @@ void main() {
 
     test('a write before any listener is never announced later', () async {
       // Arrange
-      notes.notes.insert(const NoteDraft(text: 'unwatched'));
+      notes.notes.insert(const NoteDraft(text: 'unfollowed'));
       var reads = 0;
 
       // Act

@@ -81,7 +81,10 @@ Future<CommonDatabase> openDatabase({
     lockTimeout: lockTimeout,
     onRecovery: onRecovery,
   );
-  markExcludedFromBackup(paths: [for (final suffix in _parts) '${file.path}$suffix'], isExcluded: isExcludedFromBackup);
+  markExcludedFromBackup(
+    paths: _parts.map((suffix) => '${file.path}$suffix').toList(),
+    isExcluded: isExcludedFromBackup,
+  );
   return database;
 }
 

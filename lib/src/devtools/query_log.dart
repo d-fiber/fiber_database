@@ -40,14 +40,14 @@ final QueryLog queryLog = QueryLog._();
 /// debug mode once DevTools turns it on.
 @internal
 final class QueryLog {
-  QueryLog._();
-
   /// How many statements are kept, the oldest dropped first.
   static const int capacity = 200;
   final ListQueue<LoggedQuery> _entries = ListQueue();
 
   /// Whether the statements are timed and kept, turned on by DevTools.
   bool isEnabled = false;
+
+  QueryLog._();
 
   /// The statements kept, the oldest first.
   List<LoggedQuery> get entries => List.unmodifiable(_entries);
@@ -58,11 +58,11 @@ final class QueryLog {
   /// Runs [run], the statement [sql], timing it when the log is on.
   R timed<R>({required String sql, required R Function() run}) {
     if (!kDebugMode || !isEnabled) return run();
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
     try {
       return run();
     } finally {
-      _entries.add(LoggedQuery(sql: sql, micros: watch.elapsedMicroseconds, at: DateTime.now()));
+      _entries.add(LoggedQuery(sql: sql, micros: stopwatch.elapsedMicroseconds, at: DateTime.now()));
       while (_entries.length > capacity) {
         _entries.removeFirst();
       }

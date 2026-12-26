@@ -44,10 +44,10 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('defaults', () {
     test('a draft that leaves a field out takes its default, and the '
@@ -91,7 +91,7 @@ void main() {
 
       // Act
       db.writers.update(writer.copyWith(name: 'Victor Hugo')).orThrow();
-      final stored = db.writers.find(writer.id)!;
+      final stored = db.writers.key(writer.id).get()!;
 
       // Assert
       expect(stored.name, 'Victor Hugo');
@@ -100,27 +100,27 @@ void main() {
       expect(stored.version, 2);
     });
 
-    test('a stale update or upsert is rejected and changes nothing', () {
+    test('a stale update or save is rejected and changes nothing', () {
       // Arrange
       final writer = writerOf(db: db, name: 'Hugo');
       db.writers.update(writer.copyWith(name: 'first')).orThrow();
 
       // Act
       final update = db.writers.update(writer.copyWith(name: 'second'));
-      final upsert = db.writers.upsert(writer.copyWith(name: 'third'));
+      final upsert = db.writers.save(writer.copyWith(name: 'third'));
 
       // Assert
       expect((update as Rejected<int>).conflict, WriteConflict.stale);
       expect((upsert as Rejected<Writer>).conflict, WriteConflict.stale);
-      expect(db.writers.find(writer.id)?.name, 'first');
+      expect(db.writers.key(writer.id).get()?.name, 'first');
     });
 
-    test('an upsert of the current version writes and increments it', () {
+    test('a save of the current version writes and increments it', () {
       // Arrange
       final writer = writerOf(db: db, name: 'Hugo');
 
       // Act
-      final stored = db.writers.upsert(writer.copyWith(name: 'Victor Hugo')).orThrow();
+      final stored = db.writers.save(writer.copyWith(name: 'Victor Hugo')).orThrow();
 
       // Assert
       expect(stored.version, 2);
@@ -133,7 +133,7 @@ void main() {
 
       // Act
       db.writers.where((o) => o.id.eq(writer.id)).update((o) => o.name('V. Hugo')).orThrow();
-      final stored = db.writers.find(writer.id)!;
+      final stored = db.writers.key(writer.id).get()!;
 
       // Assert
       expect(stored.version, 2);
@@ -143,7 +143,7 @@ void main() {
     test('an update of a row that does not exist is rejected as missing', () {
       // Arrange
       final writer = writerOf(db: db, name: 'Hugo');
-      db.writers.delete(writer).orThrow();
+      db.writers.key(writer.id).delete().orThrow();
 
       // Act
       final result = db.writers.update(writer);
@@ -163,12 +163,12 @@ void main() {
 
       // Act
       final novel = db.novels.insert(NovelDraft(title: 'x', writer: writer, price: price)).orThrow();
-      final read = db.novels.find(novel.id)!;
+      final read = db.novels.key(novel.id).get()!;
       final priced = db.novels.where((o) => o.price.eq(price)).get();
       final stored = db.database.select('SELECT price FROM catalog_novels');
 
       // Assert
-      expect(db.writers.find(writer.id)?.homepage, Uri.parse('https://hugo.fr/a?b=c'));
+      expect(db.writers.key(writer.id).get()?.homepage, Uri.parse('https://hugo.fr/a?b=c'));
       expect(read.price, price);
       expect(priced, hasLength(1));
       expect(stored.single['price'], 'EUR:1250');
@@ -255,7 +255,7 @@ void main() {
 
       // Act
       final update = db.writers.update(writer.copyWith(stars: 9));
-      final upsert = db.writers.upsert(writer.copyWith(stars: -1));
+      final upsert = db.writers.save(writer.copyWith(stars: -1));
       final query = db.writers.where((o) => o.id.eq(writer.id)).update((o) => o.stars(6));
       final isbn = db.novels.insert(NovelDraft(title: 'x', writer: writer, isbn: 'not an isbn'));
       final good = db.novels.insert(NovelDraft(title: 'y', writer: writer, isbn: '978-2-07-036024-5'));
@@ -266,7 +266,7 @@ void main() {
       expect((query as Rejected<int>).violation?.field, const FieldName('stars'));
       expect((isbn as Rejected<Novel>).violation?.rule, isA<Matches>());
       expect(good.isWritten, isTrue);
-      expect(db.writers.find(writer.id)?.stars, 0);
+      expect(db.writers.key(writer.id).get()?.stars, 0);
     });
 
     test('the rules accept null and the bounds themselves', () {

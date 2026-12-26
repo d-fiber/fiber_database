@@ -100,7 +100,7 @@ final class Through<B extends Object, L extends Object, WL extends Where<WL>, UL
   Through<B, L, WL, UL> offset(int count) => _copy(offset: RangeError.checkNotNegative(count, 'count'));
 
   /// The rows reached, in the order of their links.
-  List<B> get() => [for (final link in links()) _far(link)];
+  List<B> get() => links().map(_far).toList();
 
   /// The links themselves, with their data and both rows they link.
   List<L> links() => _run(plain: (query) => query.get(), sorted: (query) => query.get());
@@ -110,7 +110,7 @@ final class Through<B extends Object, L extends Object, WL extends Where<WL>, UL
 
   /// The rows reached now, then again after each write of the links, as
   /// `Query.stream` does.
-  Stream<List<B>> stream({bool isDistinct = true}) => _links.session.follow(get, isDistinct: isDistinct);
+  Stream<List<B>> stream({bool isDistinct = true}) => _links.session.follow(read: get, isDistinct: isDistinct);
 
   /// Runs [plain] on the links without order, or [sorted] on the links in
   /// their order, each one bounded by the limit and the offset.

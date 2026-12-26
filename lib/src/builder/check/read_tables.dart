@@ -89,9 +89,7 @@ List<String> _tablesOf({
   }
   for (final table in virtual) {
     if (!table.endsWith('_search')) continue;
-    if (!RegExp('\\b${RegExp.escape(table)}\\b', caseSensitive: false).hasMatch(sql)) {
-      continue;
-    }
+    if (!RegExp('\\b${RegExp.escape(table)}\\b', caseSensitive: false).hasMatch(sql)) continue;
     tables.add(table.substring(0, table.length - '_search'.length));
   }
   final shadows = {

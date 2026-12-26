@@ -40,12 +40,12 @@ void main() {
     final otherKey = DatabaseKey.generate();
 
     // Act
-    await keys.write(databaseKey);
-    await keys.named(valueKey).write(otherKey);
+    await keys.save(databaseKey);
+    await keys.named(valueKey).save(otherKey);
 
     // Assert
-    expect(await keys.read(), databaseKey);
-    expect(await keys.named(valueKey).read(), otherKey);
+    expect(await keys.get(), databaseKey);
+    expect(await keys.named(valueKey).get(), otherKey);
   });
 
   test('a store named twice with the same name is the same store', () {
@@ -66,7 +66,7 @@ void main() {
     final keys = MemoryKeyStore()..key = DatabaseKey.generate();
 
     // Act
-    final kept = await keys.named(valueKey).read();
+    final kept = await keys.named(valueKey).get();
 
     // Assert
     expect(kept, isNull);

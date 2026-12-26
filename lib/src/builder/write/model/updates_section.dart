@@ -54,10 +54,12 @@ final class UpdatesSection extends ModelSection {
     for (final field in model.fields) {
       if (!_isUpdatable(field)) continue;
       final assignments = tables.columns.ofFields(fields: [field], prefix: '', receiver: '_');
-      final writes = [
-        for (final column in assignments)
-          _assignment(column: column.schema.name, value: column.write.replaceAll('_.${field.name}', 'value')),
-      ];
+      final writes = assignments
+          .map(
+            (column) =>
+                _assignment(column: column.schema.name, value: column.write.replaceAll('_.${field.name}', 'value')),
+          )
+          .toList();
       code
         ..writeln()
         ..writeln('  /// Sets [${model.className}.${field.name}] to [value].')

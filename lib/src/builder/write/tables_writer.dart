@@ -99,9 +99,11 @@ String writeTables({
     }
   }
   final embedded = <String, EmbeddedField>{for (final field in embeddedFieldsOf(package)) field.className: field};
-  embedded.values.forEach(columns.writeEmbedded);
+  for (final field in embedded.values) {
+    columns.writeEmbedded(field: field);
+  }
   for (final field in tables.optionalEmbedded.values) {
-    columns.writeEmbedded(field, isOptional: true);
+    columns.writeEmbedded(field: field, isOptional: true);
   }
   embedded.values.forEach(equality.writeEmbedded);
   package.views.forEach(ViewSection(tables).write);

@@ -29,6 +29,7 @@
 
 import 'package:fiber_database/src/annotation/key/key_generation.dart';
 import 'package:fiber_database/src/table/field/where.dart';
+import 'package:fiber_database/src/table/row/well_formed_text.dart';
 import 'package:fiber_database/src/table/shape/column_rule.dart';
 import 'package:fiber_database/src/table/shape/table_shape.dart';
 import 'package:fiber_database/src/table/write/key_generator.dart';
@@ -60,7 +61,7 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
 
   /// For each column of the table, its index among [insertColumns], or -1
   /// for the key the database gives.
-  late final List<int> _insertedAt = [for (final column in shape.columns) _insertIndex[column] ?? -1];
+  late final List<int> _insertedAt = shape.columns.map((column) => _insertIndex[column] ?? -1).toList();
 
   /// Whether the row an insert stores is known without reading it back.
   late final bool isRowKnownOnInsert = [
@@ -134,12 +135,20 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
   /// The row an upsert of [values] stored, for a table whose
   /// [isRowKnownOnUpsert].
   List<Object?> upsertedRow(List<Object?> values) =>
-      values.any(_isNotANumber) ? values.map(_asStored).toList() : values;
+      values.any(_isChangedWhenStored) ? values.map(_asStored).toList() : values;
 
-  /// [value] as stored: a double that is not a number is stored as null.
-  static Object? _asStored(Object? value) => _isNotANumber(value) ? null : value;
+  /// [value] as stored: a double that is not a number is stored as null,
+  /// and a lone surrogate of a text as U+FFFD.
+  static Object? _asStored(Object? value) => switch (value) {
+    final String text => text.wellFormed,
+    _ when _isNotANumber(value) => null,
+    _ => value,
+  };
 
   static bool _isNotANumber(Object? value) => value is double && value.isNaN;
+
+  static bool _isChangedWhenStored(Object? value) =>
+      _isNotANumber(value) || (value is String && !identical(value.wellFormed, value));
 
   /// The index of [column] among the columns of the table.
   int indexOf(String column) => _columnIndex[column]!;
@@ -159,7 +168,7 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
   }
 
   /// The values of the update by key [key] of [updates], in the order of
-  /// `WriteStatements.updateByKey`.
+  /// `WriteStatements.keyUpdate`.
   List<Object?> keyedUpdateParameters({required U updates, required List<Object> key, required DateTime now}) {
     final expiry = shape.expiry;
     final updatedAt = shape.updatedAt;
@@ -215,9 +224,7 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
   /// breaks a rule of its field, or `null`.
   Violation? checkRows({required List<List<Object?>> rows, required List<String> columns}) {
     for (final row in rows) {
-      if (check(values: row, columns: columns) case final violation?) {
-        return violation;
-      }
+      if (check(values: row, columns: columns) case final violation?) return violation;
     }
     return null;
   }

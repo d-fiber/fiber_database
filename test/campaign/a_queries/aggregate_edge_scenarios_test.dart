@@ -29,7 +29,6 @@
 
 import 'package:fiber_database/fiber_database.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/common.dart';
 
 import '../../support/scenario_support.dart';
 import '../../support/tables/stress/database.tables.g.dart';
@@ -45,14 +44,14 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
-  List<int> ids(List<Measure> rows) => [for (final row in rows) row.id];
+  List<int> ids(List<Measure> rows) => rows.map((row) => row.id).toList();
 
-  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.insertAll(drafts).orThrow());
+  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.all.insert(drafts).orThrow());
 
   group('aggregates of an empty table', () {
     test('sum is 0, avg, min and max are null, and count is 0', () {
@@ -130,8 +129,8 @@ void main() {
       expect('$total', '5');
     });
 
-    test('a sum past the largest int throws rather than answer a wrong '
-        'number', () {
+    test('a sum past the largest int throws a typed error rather than '
+        'answer a wrong number', () {
       // Arrange
       seed(const [MeasureDraft(score: 9223372036854775807), MeasureDraft(score: 1)]);
 
@@ -140,8 +139,8 @@ void main() {
       List<Group<int, int>> grouped() => stress.measures.groupBy((o) => o.rank).sum((o) => o.score).get();
 
       // Assert
-      expect(sum, throwsA(isA<SqliteException>()));
-      expect(grouped, throwsA(isA<SqliteException>()));
+      expect(sum, throwsA(isA<DatabaseSumOverflowError>().having((error) => error.table, 'table', 'stress_measures')));
+      expect(grouped, throwsA(isA<DatabaseSumOverflowError>()));
     });
 
     test('the sum of a double column adds the doubles, an infinity '
@@ -332,24 +331,24 @@ void main() {
     });
 
     test('a table whose key is an int pages in the order of its keys, and '
-        'one with another key in the order of the inserts, an upsert '
+        'one with another key in the order of the inserts, a save '
         'keeping the place of its row', () {
       // Arrange
-      stress.select.insertAll(const [
+      stress.select.all.insert(const [
         Keyword(order: 5, group: 'a'),
         Keyword(order: 1, group: 'b'),
         Keyword(order: 3, group: 'c'),
       ]).orThrow();
-      stress.nodes.insertAll(const [Node(id: 'z'), Node(id: 'a'), Node(id: 'm')]).orThrow();
-      stress.nodes.upsert(const Node(id: 'z', slug: 'moved?')).orThrow();
+      stress.nodes.all.insert(const [Node(id: 'z'), Node(id: 'a'), Node(id: 'm')]).orThrow();
+      stress.nodes.save(const Node(id: 'z', slug: 'moved?')).orThrow();
 
       // Act
       final keywords = stress.select.page(const TablePageRequest()).items;
       final nodes = stress.nodes.page(const TablePageRequest()).items;
 
       // Assert
-      expect([for (final row in keywords) row.order], [1, 3, 5]);
-      expect([for (final row in nodes) row.id], ['z', 'a', 'm']);
+      expect(keywords.map((row) => row.order).toList(), [1, 3, 5]);
+      expect(nodes.map((row) => row.id).toList(), ['z', 'a', 'm']);
     });
 
     test('a page after the last row of the table is empty', () {

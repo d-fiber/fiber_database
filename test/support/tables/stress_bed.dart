@@ -33,11 +33,12 @@ import 'package:sqlite3/sqlite3.dart';
 import '../scenario_support.dart';
 import 'stress/database.tables.g.dart';
 
-/// Opens the tables of the module `stress` on [database], a new database in
+/// Sets up the tables of the module `stress` on [database], a new database in
 /// memory by default, or on the database already open, the lease kept by
 /// [leases].
-Future<StressTables> openStress({required LeaseTracker leases, CommonDatabase? database}) async {
-  final tables = await StressTables.open(database: database ?? sqlite3.openInMemory());
+Future<StressTables> initializeStress({required LeaseTracker leases, CommonDatabase? database}) async {
+  final tables = StressTables();
+  await tables.initialize(database: database ?? sqlite3.openInMemory());
   leases.track(tables.lease);
   return tables;
 }

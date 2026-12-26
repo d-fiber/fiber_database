@@ -44,7 +44,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -63,9 +63,9 @@ void main() {
       (await leases.open(module: rowsModule(), database: await folder.open())).database;
 
   Duration time(void Function() work) {
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
     work();
-    return watch.elapsed;
+    return stopwatch.elapsed;
   }
 
   void insert({required CommonDatabase database, required int count}) {
@@ -115,15 +115,15 @@ void main() {
     first.execute('BEGIN');
     insert(database: first, count: 50000);
     first.execute('COMMIT');
-    leases.releaseAll();
-    final watch = Stopwatch()..start();
+    leases.release();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     final database = await openRows();
-    watch.stop();
+    stopwatch.stop();
 
     // Assert
-    expect(watch.elapsed, lessThan(const Duration(milliseconds: 250)));
+    expect(stopwatch.elapsed, lessThan(const Duration(milliseconds: 250)));
     expect(countRows(database: database, table: 'perf_rows'), 50000);
   });
 
@@ -160,14 +160,14 @@ void main() {
       ],
     );
     final database = await folder.open();
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     await leases.open(module: module, database: database);
-    watch.stop();
+    stopwatch.stop();
 
     // Assert
-    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 2)));
     expect(Database.versionOf(module.name), 100);
   });
 }

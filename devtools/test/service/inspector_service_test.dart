@@ -82,7 +82,7 @@ void main() {
 
   test('a closed database has no module', () async {
     // Arrange
-    final service = InspectorService((method, parameters) async => {'open': false, 'modules': <Object>[]});
+    final service = InspectorService((_, _) async => {'open': false, 'modules': <Object>[]});
 
     // Act
     final modules = await service.modules();

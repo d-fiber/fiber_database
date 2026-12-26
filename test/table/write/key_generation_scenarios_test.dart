@@ -41,10 +41,10 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('generated keys', () {
     test('a UUID key is a version 4 UUID, given at the insert, never twice', () {
@@ -52,12 +52,12 @@ void main() {
       final uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
 
       // Act
-      final labels = db.labels.insertAll([for (var index = 0; index < 200; index++) LabelDraft('l$index')]).orThrow();
+      final labels = db.labels.all.insert([for (var index = 0; index < 200; index++) LabelDraft('l$index')]).orThrow();
 
       // Assert
       expect(labels.every((label) => uuid.hasMatch(label.id)), isTrue);
-      expect({for (final label in labels) label.id}, hasLength(200));
-      expect(db.labels.find(labels.first.id)?.name, 'l0');
+      expect(labels.map((label) => label.id).toSet(), hasLength(200));
+      expect(db.labels.key(labels.first.id).get()?.name, 'l0');
     });
 
     test('a ULID key is 26 characters of Crockford base 32 that sort by '
@@ -100,18 +100,18 @@ void main() {
       final key = NovelLabelKey(novel: novel.id, label: label.id);
 
       // Act
-      final found = db.novelLabels.find(key);
+      final found = db.novelLabels.key(key).get();
       final later = DateTime.utc(2026, 3, 4);
       final updated = db.novelLabels.update(NovelLabel(novel: novel, label: label, addedAt: later));
-      final upserted = db.novelLabels.upsert(NovelLabel(novel: novel, label: label, addedAt: at)).orThrow();
-      final deleted = db.novelLabels.deleteEach([key]);
+      final upserted = db.novelLabels.save(NovelLabel(novel: novel, label: label, addedAt: at)).orThrow();
+      final deleted = db.novelLabels.keys([key]).delete();
 
       // Assert
       expect(found?.addedAt, link.addedAt);
       expect(updated.orThrow(), 1);
       expect(upserted.addedAt, at);
       expect(deleted.orThrow(), 1);
-      expect(db.novelLabels.find(key), isNull);
+      expect(db.novelLabels.key(key).get(), isNull);
       expect(key, NovelLabelKey(novel: novel.id, label: label.id));
       expect(key.hashCode, NovelLabelKey(novel: novel.id, label: label.id).hashCode);
     });
@@ -136,16 +136,16 @@ void main() {
       // Arrange
       final writer = writerOf(db: db, name: 'Zola');
       final novels = [for (var index = 0; index < 50; index++) novelOf(db: db, writer: writer, title: 'n$index')];
-      final labels = db.labels.insertAll([for (var index = 0; index < 20; index++) LabelDraft('t$index')]).orThrow();
-      final links = db.novelLabels.insertAll([
+      final labels = db.labels.all.insert([for (var index = 0; index < 20; index++) LabelDraft('t$index')]).orThrow();
+      final links = db.novelLabels.all.insert([
         for (final novel in novels)
           for (final label in labels) NovelLabel(novel: novel, label: label, addedAt: DateTime.utc(2026)),
       ]).orThrow();
 
       // Act
-      final deleted = db.novelLabels.deleteEach([
-        for (final link in links) NovelLabelKey(novel: link.novel.id, label: link.label.id),
-      ]);
+      final deleted = db.novelLabels
+          .keys(links.map((link) => NovelLabelKey(novel: link.novel.id, label: link.label.id)).toList())
+          .delete();
 
       // Assert
       expect(deleted.orThrow(), 1000);

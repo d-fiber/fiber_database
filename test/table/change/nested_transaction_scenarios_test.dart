@@ -46,7 +46,7 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
     seen = [];
     subscription = stress.measures.all.stream().listen((rows) => seen.add(rows.length));
     await pumpEventQueue();
@@ -55,7 +55,7 @@ void main() {
 
   tearDown(() async {
     await subscription.cancel();
-    leases.releaseAll();
+    leases.release();
   });
 
   const boom = Boom();
@@ -80,7 +80,7 @@ void main() {
     });
 
     // Assert
-    expect([for (final row in measures.order(column: (o) => o.id).get()) row.label], ['outer', 'after']);
+    expect(measures.order(column: (o) => o.id).get().map((row) => row.label).toList(), ['outer', 'after']);
   });
 
   test('a transaction that throws rethrows the same object and keeps '
@@ -141,7 +141,7 @@ void main() {
     expect(stress.measures.all.count(), 0);
   });
 
-  test('a watch reads once after the outermost commit, whatever the number '
+  test('a stream reads once after the outermost commit, whatever the number '
       'of writes and savepoints', () async {
     // Arrange
     final measures = stress.measures;
@@ -158,11 +158,11 @@ void main() {
     expect(seen, [10]);
   });
 
-  test('a watch reads nothing for a rolled back transaction, nor for a '
+  test('a stream reads nothing for a rolled back transaction, nor for a '
       'savepoint rolled back inside one that commits', () async {
     // Arrange
     final nodes = <int>[];
-    final watched = stress.nodes.all.stream().listen((rows) => nodes.add(rows.length));
+    final nodesSubscription = stress.nodes.all.stream().listen((rows) => nodes.add(rows.length));
     await pumpEventQueue();
     nodes.clear();
 
@@ -185,7 +185,7 @@ void main() {
       });
     }
     await pumpEventQueue();
-    await watched.cancel();
+    await nodesSubscription.cancel();
 
     // Assert
     expect(seen, isEmpty);
@@ -214,13 +214,13 @@ void main() {
     final results = stress.transaction(
       () => [
         stress.nodes.insert(const Node(id: 'a')),
-        stress.nodes.insertAll(const [Node(id: 'b'), Node(id: 'a')]),
+        stress.nodes.all.insert(const [Node(id: 'b'), Node(id: 'a')]),
         stress.nodes.insert(const Node(id: 'c')),
       ],
     );
 
     // Assert
-    expect([for (final result in results) result.isWritten], [false, false, true]);
+    expect(results.map((result) => result.isWritten).toList(), [false, false, true]);
     expect(stress.nodes.order(column: (o) => o.id).get().map((node) => node.id), ['a', 'c']);
   });
 }

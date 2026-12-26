@@ -36,9 +36,7 @@ extension type const ValueEquality._(Object _) {
   /// `Uint8List`, or an extension type over one.
   static bool bytes({required Object? a, required Object? b}) {
     if (identical(a, b)) return true;
-    if (a is! Uint8List || b is! Uint8List || a.length != b.length) {
-      return false;
-    }
+    if (a is! Uint8List || b is! Uint8List || a.length != b.length) return false;
     for (var index = 0; index < a.length; index++) {
       if (a[index] != b[index]) return false;
     }

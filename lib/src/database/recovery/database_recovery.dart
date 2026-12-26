@@ -61,24 +61,33 @@ final class DatabaseRecovery {
   /// Why the file could not be read.
   final DatabaseRecoveryReason reason;
 
-  /// The path of the file moved aside.
+  /// The path of the database file that could not be read, where the new
+  /// empty database now is.
+  final String path;
+
+  /// The path the unreadable file was moved to.
   final String quarantined;
 
   /// When it was moved aside.
   final DateTime at;
 
-  /// The recovery of [quarantined], moved aside at [at] for [reason].
-  const DatabaseRecovery({required this.reason, required this.quarantined, required this.at});
+  /// The recovery of the file at [path], moved to [quarantined] at [at] for
+  /// [reason].
+  const DatabaseRecovery({required this.reason, required this.path, required this.quarantined, required this.at});
 
   @override
   bool operator ==(Object other) =>
-      other is DatabaseRecovery && other.reason == reason && other.quarantined == quarantined && other.at == at;
+      other is DatabaseRecovery &&
+      other.reason == reason &&
+      other.path == path &&
+      other.quarantined == quarantined &&
+      other.at == at;
 
   @override
-  int get hashCode => Object.hash(reason, quarantined, at);
+  int get hashCode => Object.hash(reason, path, quarantined, at);
 
   @override
   String toString() =>
-      'DatabaseRecovery(${reason.name}: the unreadable file was moved to '
+      'DatabaseRecovery(${reason.name}: the unreadable file $path was moved to '
       '$quarantined at ${at.toIso8601String()})';
 }

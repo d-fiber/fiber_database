@@ -80,10 +80,11 @@ final class RowLoader {
         }
       }
     }
-    if (owners.isEmpty) return Loaded(const {}, decoded: _decoded);
-    return Loaded({
-      for (final MapEntry(key: list, value: keys) in owners.entries) list: _groups(list: list, keys: keys),
-    }, decoded: _decoded);
+    if (owners.isEmpty) return Loaded(groups: const {}, decoded: _decoded);
+    return Loaded(
+      groups: {for (final MapEntry(key: list, value: keys) in owners.entries) list: _groups(list: list, keys: keys)},
+      decoded: _decoded,
+    );
   }
 
   /// The items of [list] for the owners [keys], with their own lists.

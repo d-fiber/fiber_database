@@ -111,10 +111,10 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    notes = await openNotes(leases: leases);
+    notes = await initializeNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('every type reads back as written', () {
     // Arrange
@@ -132,7 +132,7 @@ void main() {
 
     // Act
     final written = notes.samples.insert(sample).orThrow();
-    final read = notes.samples.find('a');
+    final read = notes.samples.key('a').get();
 
     // Assert
     _expectSame(actual: written, expected: sample);
@@ -145,7 +145,7 @@ void main() {
 
     // Act
     notes.samples.insert(sample);
-    final read = notes.samples.find('a')!;
+    final read = notes.samples.key('a').get()!;
 
     // Assert
     _expectSame(actual: read, expected: sample);
@@ -172,7 +172,7 @@ void main() {
     notes.samples.insert(sample);
 
     // Assert
-    _expectSame(actual: notes.samples.find('a')!, expected: sample);
+    _expectSame(actual: notes.samples.key('a').get()!, expected: sample);
   });
 
   test('a local date comes back as the same instant in UTC', () {
@@ -181,7 +181,7 @@ void main() {
 
     // Act
     notes.samples.insert(_sample(moment: local));
-    final read = notes.samples.find('a')!.moment;
+    final read = notes.samples.key('a').get()!.moment;
 
     // Assert
     expect(read.isUtc, isTrue);
@@ -219,7 +219,7 @@ void main() {
 
     // Assert
     expect(result.orThrow(), 1);
-    _expectSame(actual: notes.samples.find('a')!, expected: changed);
+    _expectSame(actual: notes.samples.key('a').get()!, expected: changed);
   });
 
   test('a NaN in a required double is rejected as a null', () {
@@ -239,7 +239,7 @@ void main() {
     notes.database.execute("UPDATE notes_samples SET priority = 'urgent'");
 
     // Act
-    Sample? read() => notes.samples.find('a');
+    Sample? read() => notes.samples.key('a').get();
 
     // Assert
     expect(

@@ -42,10 +42,10 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('reverse relations', () {
     test('the rows of the reverse relation are a query of their table', () {
@@ -123,7 +123,7 @@ void main() {
       expect(long.map((writer) => writer.name), ['Hugo']);
     });
 
-    test('a watch with including reads again for a write of either table', () async {
+    test('a stream with including reads again for a write of either table', () async {
       // Arrange
       final hugo = writerOf(db: db, name: 'Hugo');
       final sizes = <int>[];
@@ -151,8 +151,8 @@ void main() {
       final child = db.shelves.insert(ShelfDraft(name: 'child', parent: root.ref)).orThrow();
 
       // Act
-      final parent = child.parent!.load(db);
-      final resolved = db.shelves.resolve(child.parent!);
+      final parent = child.parent!.get(db);
+      final resolved = db.shelves.key(child.parent!.id).get();
       final children = db.shelves.shelvesAsParentOf(root).get();
 
       // Assert
@@ -171,7 +171,7 @@ void main() {
 
       // Act
       final orphan = db.shelves.insert(const ShelfDraft(name: 'orphan', parent: Ref<Shelf>('missing')));
-      final deleted = db.shelves.delete(root);
+      final deleted = db.shelves.key(root.id).delete();
 
       // Assert
       expect((orphan as Rejected<Shelf>).conflict, WriteConflict.foreignKey);
@@ -201,8 +201,8 @@ void main() {
       final hugo = writerOf(db: db, name: 'Hugo');
       final novel = novelOf(db: db, writer: hugo, title: 'Notre-Dame');
       final other = novelOf(db: db, writer: hugo, title: 'Les Misérables');
-      final labels = db.labels.insertAll(const [LabelDraft('b'), LabelDraft('a'), LabelDraft('c')]).orThrow();
-      db.novelLabels.insertAll([
+      final labels = db.labels.all.insert(const [LabelDraft('b'), LabelDraft('a'), LabelDraft('c')]).orThrow();
+      db.novelLabels.all.insert([
         NovelLabel(novel: novel, label: labels[0], addedAt: DateTime.utc(2026, 3)),
         NovelLabel(novel: novel, label: labels[1], addedAt: DateTime.utc(2026)),
         NovelLabel(novel: other, label: labels[2], addedAt: DateTime.utc(2026, 2)),
@@ -228,8 +228,8 @@ void main() {
         writer: writerOf(db: db, name: 'Hugo'),
         title: 'Notre-Dame',
       );
-      final labels = db.labels.insertAll(const [LabelDraft('old'), LabelDraft('new')]).orThrow();
-      db.novelLabels.insertAll([
+      final labels = db.labels.all.insert(const [LabelDraft('old'), LabelDraft('new')]).orThrow();
+      db.novelLabels.all.insert([
         NovelLabel(novel: novel, label: labels[0], addedAt: DateTime.utc(2020)),
         NovelLabel(novel: novel, label: labels[1], addedAt: DateTime.utc(2026)),
       ]).orThrow();

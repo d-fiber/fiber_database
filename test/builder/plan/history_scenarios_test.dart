@@ -474,19 +474,19 @@ void renameBody(CommonDatabase database) {}
         files: notes(scenario: 'long', fields: fields),
       );
     }
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     final same = await fixture.build(
       scenario: 'long',
       files: notes(scenario: 'long', fields: fields),
     );
-    final unchanged = watch.elapsedMilliseconds;
+    final unchanged = stopwatch.elapsedMilliseconds;
     final next = await fixture.build(
       scenario: 'long',
       files: notes(scenario: 'long', fields: [...fields, 'final int? last;']),
     );
-    final added = watch.elapsedMilliseconds - unchanged;
+    final added = stopwatch.elapsedMilliseconds - unchanged;
 
     // Assert
     expect(same.recorded, isEmpty);

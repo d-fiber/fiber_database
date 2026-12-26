@@ -50,7 +50,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -71,7 +71,7 @@ void main() {
       old.release();
 
       // Act
-      final tables = await openNotes(leases: leases, database: await folder.open());
+      final tables = await initializeNotes(leases: leases, database: await folder.open());
 
       // Assert
       expect(schemaOf(database: tables.database, prefix: 'notes_'), schemaOfLastVersion(notes.databaseHistory));

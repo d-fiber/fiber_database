@@ -27,7 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:fiber_database/src/database/key/database_key.dart';
@@ -104,12 +103,6 @@ Future<Database> openEncryptedDatabase({
       _tryOpen(file: file, key: key, lockTimeout: lockTimeout) ??
       (throw StateError('A new database refused its own key.'));
   if (recovery != null) {
-    developer.log(
-      'The database could not be read (${recovery.reason.name}) and starts '
-      'over empty; the old file is kept at ${recovery.quarantined}.',
-      name: 'fiber_database',
-      level: 900,
-    );
     onRecovery?.call(recovery);
   }
   return database;
@@ -164,7 +157,7 @@ DatabaseRecovery _quarantine({required File file, required DatabaseRecoveryReaso
     }
   }
   _keepRecent(file);
-  return DatabaseRecovery(reason: reason, quarantined: target, at: at);
+  return DatabaseRecovery(reason: reason, path: file.path, quarantined: target, at: at);
 }
 
 /// Deletes the files moved aside beyond the [keptUnreadable] most recent.
@@ -191,7 +184,7 @@ void _keepRecent(File file) {
 Future<DatabaseKey?> _read({required DatabaseKeyStore keys, required List<Duration> retryDelays}) async {
   for (var attempt = 0; ; attempt++) {
     try {
-      return await keys.read();
+      return await keys.get();
     } on Object catch (error) {
       if (attempt >= retryDelays.length) {
         throw DatabaseKeyUnavailableError(error);
@@ -203,7 +196,7 @@ Future<DatabaseKey?> _read({required DatabaseKeyStore keys, required List<Durati
 
 Future<void> _write({required DatabaseKeyStore keys, required DatabaseKey key}) async {
   try {
-    await keys.write(key);
+    await keys.save(key);
   } on Object catch (error) {
     throw DatabaseKeyUnavailableError(error);
   }

@@ -34,7 +34,7 @@ import 'package:meta/meta.dart';
 final class Loaded {
   /// Nothing loaded, for a read without list.
   @internal
-  static final Loaded none = Loaded(const {});
+  static final Loaded none = Loaded(groups: const {});
   final Map<Object, Object> _groups;
   final Map<Object, Map<Object, Object>>? _decoded;
 
@@ -42,7 +42,7 @@ final class Loaded {
   /// already built by the read, [_decoded], shared with the reads of its
   /// lists.
   @internal
-  Loaded(this._groups, {this._decoded});
+  Loaded({required this._groups, this._decoded});
 
   /// The models of [shape] already built by this read, by their key, or
   /// `null` when this read keeps none.

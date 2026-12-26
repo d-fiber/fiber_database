@@ -28,31 +28,23 @@
 // in legal action.
 
 import 'package:fiber_database/src/devtools/query_log.dart';
-import 'package:fiber_database/src/table/client/table_client_base.dart';
 import 'package:fiber_database/src/table/field/where.dart';
 import 'package:fiber_database/src/table/row/row_values.dart';
 import 'package:fiber_database/src/table/write/result/write_conflict.dart';
 import 'package:fiber_database/src/table/write/result/write_result.dart';
+import 'package:fiber_database/src/table/write/rows/row_writes_base.dart';
 import 'package:fiber_database/src/table/write/updates.dart';
+import 'package:meta/meta.dart';
 import 'package:sqlite3/common.dart';
 
-/// The inserts of a `TableClient`: one draft, or several at once.
-base mixin TableInserts<T extends Object, K extends Object, W extends Where<W>, U extends Updates<U>, D extends Object>
-    on TableClientBase<T, K, W, U, D> {
+/// The inserts of a table: one draft, or several at once.
+@internal
+base mixin RowInserts<T extends Object, K extends Object, W extends Where<W>, U extends Updates<U>, D extends Object>
+    on RowWritesBase<T, K, W, U, D> {
   /// Writes [draft] as a new row, with its lists, and returns the row as
-  /// stored, with the key the table gave it and the times it keeps.
-  ///
-  /// A related row the draft holds must already be stored: else the write
-  /// is [Rejected] with `WriteConflict.foreignKey`.
-  ///
-  /// ```dart
-  /// final note = db.notes.insert(const NoteDraft(text: 'Buy milk')).orThrow();
-  /// note.id; // the key the table gave it
-  /// ```
-  WriteResult<T> insert(D draft) {
-    if (shape.lists.isNotEmpty) {
-      return insertAll([draft]).map((rows) => rows.single);
-    }
+  /// stored.
+  WriteResult<T> insertDraft(D draft) {
+    if (shape.lists.isNotEmpty) return insert([draft]).map((rows) => rows.single);
     final values = insertValuesOf(draft);
     final plan = session.plan;
     if (plan.check(values: values, columns: plan.insertColumns) case final violation?) {
@@ -78,12 +70,12 @@ base mixin TableInserts<T extends Object, K extends Object, W extends Where<W>, 
 
   /// Writes [drafts] as new rows, all or none, and returns the rows as
   /// stored, in order.
-  WriteResult<List<T>> insertAll(List<D> drafts) {
+  WriteResult<List<T>> insert(List<D> drafts) {
     if (drafts.isEmpty) return const Written([]);
     session.maintain();
     final now = session.owner.now();
     final plan = session.plan;
-    final values = [for (final draft in drafts) plan.insertValues(draft: draft, now: now)];
+    final values = drafts.map((draft) => plan.insertValues(draft: draft, now: now)).toList();
     for (final row in values) {
       if (plan.check(values: row, columns: plan.insertColumns) case final violation?) {
         return Rejected(table: name, conflict: WriteConflict.invalid, violation: violation);

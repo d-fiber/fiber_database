@@ -70,7 +70,7 @@ final class PackageSpec {
 
   /// The name of the generated class of the tables: `NotesTables` for the
   /// module `notes`.
-  String get className => '${[for (final part in module.split('_')) upperFirst(part)].join()}Tables';
+  String get className => '${module.split('_').map(upperFirst).toList().join()}Tables';
 
   /// The name of the generated module.
   String get moduleClassName => '_${className.substring(0, className.length - 'Tables'.length)}Module';

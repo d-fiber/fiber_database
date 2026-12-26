@@ -188,16 +188,16 @@ final class ModuleVersions {
   /// to them, so that a migration does not read every table of the app.
   void _checkForeignKeys(ModuleName module) {
     final prefix = '${module.value}_';
-    final tables = {
-      for (final row in _database.select(
-        "SELECT m.name AS name FROM sqlite_master AS m WHERE m.type = 'table' "
-        'AND (substr(m.name, 1, length(?1)) = ?1 OR EXISTS (SELECT 1 FROM '
-        'pragma_foreign_key_list(m.name) AS f WHERE substr(f."table", 1, '
-        'length(?1)) = ?1))',
-        [prefix],
-      ))
-        row['name'] as String,
-    };
+    final tables = _database
+        .select(
+          "SELECT m.name AS name FROM sqlite_master AS m WHERE m.type = 'table' "
+          'AND (substr(m.name, 1, length(?1)) = ?1 OR EXISTS (SELECT 1 FROM '
+          'pragma_foreign_key_list(m.name) AS f WHERE substr(f."table", 1, '
+          'length(?1)) = ?1))',
+          [prefix],
+        )
+        .map((row) => row['name'] as String)
+        .toSet();
     for (final table in tables) {
       final broken = _database.select('SELECT parent FROM pragma_foreign_key_check(?) LIMIT 1', [table]);
       if (broken.isNotEmpty) {

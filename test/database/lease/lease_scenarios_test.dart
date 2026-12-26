@@ -41,7 +41,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('a lease released twice never releases the lease of another', () async {
     // Arrange
@@ -140,7 +140,7 @@ void main() {
     void read() => old.database;
 
     // Assert
-    expect(read, throwsA(isA<DatabaseLeaseReleasedError>()));
+    expect(read, throwsA(isA<NotInitializedError>()));
   });
 
   test('a thousand random openings and releases keep the count', () async {

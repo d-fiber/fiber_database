@@ -42,11 +42,11 @@ void main() {
   setUp(() async {
     leases = LeaseTracker();
     folder = DatabaseFolder();
-    notes = await openNotes(leases: leases, database: await folder.open());
+    notes = await initializeNotes(leases: leases, database: await folder.open());
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -56,17 +56,17 @@ void main() {
   ];
 
   Duration time(void Function() work) {
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
     work();
-    return watch.elapsed;
+    return stopwatch.elapsed;
   }
 
-  test('ten thousand rows written with insertAll take under 3 s', () {
+  test('ten thousand rows written with all.insert take under 3 s', () {
     // Arrange
     final rows = drafts(10000);
 
     // Act
-    final elapsed = time(() => notes.notes.insertAll(rows).orThrow());
+    final elapsed = time(() => notes.notes.all.insert(rows).orThrow());
 
     // Assert
     expect(elapsed, lessThan(const Duration(seconds: 3)));
@@ -87,7 +87,7 @@ void main() {
 
   test('a query of ten thousand rows takes under 2 s', () {
     // Arrange
-    notes.notes.insertAll(drafts(10000));
+    notes.notes.all.insert(drafts(10000));
 
     // Act
     late int count;
@@ -106,12 +106,12 @@ void main() {
 
   test('a thousand finds by key take under 1 s', () {
     // Arrange
-    final rows = notes.notes.insertAll(drafts(1000)).orThrow();
+    final rows = notes.notes.all.insert(drafts(1000)).orThrow();
 
     // Act
     final elapsed = time(() {
       for (final row in rows) {
-        notes.notes.find(row.id);
+        notes.notes.key(row.id).get();
       }
     });
 

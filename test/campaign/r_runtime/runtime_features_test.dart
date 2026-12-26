@@ -50,10 +50,11 @@ void main() {
 
     setUp(() async {
       now = DateTime.utc(2026, 3, 1, 9);
-      db = await TrashTables.inMemory(clock: () => now);
+      db = TrashTables();
+      await db.initialize(isInMemory: true, clock: () => now);
     });
 
-    tearDown(() => db.close());
+    tearDown(() => db.dispose());
 
     Note noteOf(String code) {
       final folder = db.folders.insert(const FolderDraft('work')).orThrow();
@@ -67,7 +68,7 @@ void main() {
 
       // Act
       db.notes.update(note.copyWith(text: 'b')).orThrow();
-      final read = db.notes.find(note.id)!;
+      final read = db.notes.key(note.id).get()!;
 
       // Assert
       expect(note.createdAt, DateTime.utc(2026, 3, 1, 9));
@@ -75,27 +76,27 @@ void main() {
       expect(read.updatedAt, DateTime.utc(2026, 3, 1, 11));
     });
 
-    test('gives updateByKey its @UpdatedAt', () {
+    test('gives key().update its @UpdatedAt', () {
       // Arrange
       final note = noteOf('a');
       now = now.add(const Duration(days: 3));
 
       // Act
-      db.notes.updateByKey(key: note.id, values: (o) => o.text('b')).orThrow();
+      db.notes.key(note.id).update((o) => o.text('b')).orThrow();
 
       // Assert
-      expect(db.notes.find(note.id)!.updatedAt, DateTime.utc(2026, 3, 4, 9));
+      expect(db.notes.key(note.id).get()!.updatedAt, DateTime.utc(2026, 3, 4, 9));
     });
 
     test('decides which rows expired, for the reads and the purge', () {
       // Arrange
       final visit = db.visits.insert(const VisitDraft('home')).orThrow();
-      final early = db.visits.find(visit.id);
+      final early = db.visits.key(visit.id).get();
       now = now.add(const Duration(days: 2));
 
       // Act
-      final late = db.visits.find(visit.id);
-      final purged = db.visits.purgeExpired();
+      final late = db.visits.key(visit.id).get();
+      final purged = db.visits.expired.purge();
 
       // Assert
       expect(early, isNotNull);
@@ -108,7 +109,7 @@ void main() {
       final note = noteOf('a');
 
       // Act
-      db.notes.delete(note).orThrow();
+      db.notes.key(note.id).delete().orThrow();
 
       // Assert
       final stamp = db.database.select('SELECT deleted_at FROM trash_notes').single[0] as int;
@@ -117,8 +118,9 @@ void main() {
 
     test('defaults to the clock of the system', () async {
       // Arrange
-      final system = await TrashTables.inMemory();
-      addTearDown(system.close);
+      final system = TrashTables();
+      await system.initialize(isInMemory: true);
+      addTearDown(system.dispose);
       final before = DateTime.now();
 
       // Act
@@ -137,10 +139,10 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      seed = await LibrarySeed.open(leases);
+      seed = await LibrarySeed.seed(leases);
     });
 
-    tearDown(() => leases.releaseAll());
+    tearDown(() => leases.release());
 
     test('names the @Unique field a value is already taken in', () {
       // Act
@@ -161,7 +163,7 @@ void main() {
     test('of a model whose row is gone is missing, and changes nothing', () {
       // Arrange
       final gone = seed.db.authors.insert(AuthorDraft(name: 'Gone', address: LibrarySeed.addressIn('X'))).orThrow();
-      seed.db.authors.purge(gone.id).orThrow();
+      seed.db.authors.key(gone.id).purge().orThrow();
 
       // Act
       final result = seed.db.authors.update(gone.copyWith(name: 'Back'));
@@ -171,7 +173,7 @@ void main() {
       final rejected = result as Rejected<int>;
       expect(rejected.conflict, WriteConflict.missing);
       expect(rejected.fields, isEmpty);
-      expect(seed.db.authors.find(gone.id), isNull);
+      expect(seed.db.authors.key(gone.id).get(), isNull);
     });
 
     test('names the field of a broken rule', () {
@@ -197,11 +199,11 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      stress = await openStress(leases: leases);
+      stress = await initializeStress(leases: leases);
       stress.measures.insert(const MeasureDraft()).orThrow();
     });
 
-    tearDown(() => leases.releaseAll());
+    tearDown(() => leases.release());
 
     for (final size in const [0, -1, -50]) {
       test('of $size rows throws an ArgumentError, in release as in debug', () {
@@ -258,10 +260,10 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      stress = await openStress(leases: leases);
+      stress = await initializeStress(leases: leases);
     });
 
-    tearDown(() => leases.releaseAll());
+    tearDown(() => leases.release());
 
     Future<List<List<Measure>>> seenAfter({
       required Stream<List<Measure>> stream,
@@ -298,7 +300,7 @@ void main() {
 
     test('emits a change of a related row, read in the same query', () async {
       // Arrange
-      final seed = await LibrarySeed.open(leases);
+      final seed = await LibrarySeed.seed(leases);
 
       // Act
       final seen = <List<Book>>[];
@@ -343,10 +345,10 @@ void main() {
 
     setUp(() async {
       leases = LeaseTracker();
-      seed = await LibrarySeed.open(leases);
+      seed = await LibrarySeed.seed(leases);
     });
 
-    tearDown(() => leases.releaseAll());
+    tearDown(() => leases.release());
 
     test('share the model of a related row met several times', () {
       // Act
@@ -360,8 +362,8 @@ void main() {
 
     test('of two reads are not shared', () {
       // Act
-      final first = seed.db.books.find(seed.miserables.id)!;
-      final second = seed.db.books.find(seed.miserables.id)!;
+      final first = seed.db.books.key(seed.miserables.id).get()!;
+      final second = seed.db.books.key(seed.miserables.id).get()!;
 
       // Assert
       expect(identical(first.author, second.author), isFalse);

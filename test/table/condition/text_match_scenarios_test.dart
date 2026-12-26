@@ -65,13 +65,13 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    notes = await openNotes(leases: leases);
+    notes = await initializeNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   List<String> texts(FilteredQuery<Note, NoteWhere, NoteUpdates> query) =>
-      [for (final note in query.get()) note.text]..sort();
+      query.get().map((note) => note.text).toList()..sort();
 
   group('a text holding a NUL character', () {
     test('startsWith finds the row that starts with the prefix', () {
@@ -133,7 +133,7 @@ void main() {
       test('finds the text ${text.codeUnits} that isIn of that one value finds', () {
         // Arrange
         final values = [text, for (var index = 0; index < 120; index++) 'note $index'];
-        notes.notes.insertAll([for (final value in values) NoteDraft(text: value)]).orThrow();
+        notes.notes.all.insert(values.map((value) => NoteDraft(text: value)).toList()).orThrow();
         final alone = notes.notes.where((o) => o.text.isIn([text])).count();
 
         // Act
@@ -152,7 +152,7 @@ void main() {
       while (stored.length < 300) {
         stored.add(_textOf(random: random, length: 6) + (random.nextInt(10) == 0 ? String.fromCharCode(0xd800) : ''));
       }
-      notes.notes.insertAll([for (final text in stored) NoteDraft(text: text)]).orThrow();
+      notes.notes.all.insert(stored.map((text) => NoteDraft(text: text)).toList()).orThrow();
       final asked = [
         for (final text in stored)
           if (random.nextBool()) text,
@@ -175,42 +175,44 @@ void main() {
     // Arrange
     final random = Random(162);
     final stored = {for (var index = 0; index < 200; index++) _textOf(random: random, length: 6)}.toList();
-    notes.notes.insertAll([for (final text in stored) NoteDraft(text: text)]).orThrow();
+    notes.notes.all.insert(stored.map((text) => NoteDraft(text: text)).toList()).orThrow();
     final asked = [for (var index = 0; index < 40; index++) _textOf(random: random, length: 3)];
 
     // Act
-    final found = [
-      for (final text in asked)
-        [
-          texts(notes.notes.where((o) => o.text.startsWith(text))),
-          texts(notes.notes.where((o) => o.text.endsWith(text))),
-          texts(notes.notes.where((o) => o.text.contains(text))),
-          texts(notes.notes.where((o) => o.text.containsIgnoringCase(text))),
-        ],
-    ];
+    final found = asked
+        .map(
+          (text) => [
+            texts(notes.notes.where((o) => o.text.startsWith(text))),
+            texts(notes.notes.where((o) => o.text.endsWith(text))),
+            texts(notes.notes.where((o) => o.text.contains(text))),
+            texts(notes.notes.where((o) => o.text.containsIgnoringCase(text))),
+          ],
+        )
+        .toList();
 
     // Assert
-    final expected = [
-      for (final text in asked)
-        [
-          [
-            for (final each in stored)
-              if (_stored(each).startsWith(_stored(text))) each,
-          ]..sort(),
-          [
-            for (final each in stored)
-              if (_stored(each).endsWith(_stored(text))) each,
-          ]..sort(),
-          [
-            for (final each in stored)
-              if (_stored(each).contains(_stored(text))) each,
-          ]..sort(),
-          [
-            for (final each in stored)
-              if (_asciiLower(each).contains(_asciiLower(text))) each,
-          ]..sort(),
-        ],
-    ];
+    final expected = asked
+        .map(
+          (text) => [
+            [
+              for (final each in stored)
+                if (_stored(each).startsWith(_stored(text))) each,
+            ]..sort(),
+            [
+              for (final each in stored)
+                if (_stored(each).endsWith(_stored(text))) each,
+            ]..sort(),
+            [
+              for (final each in stored)
+                if (_stored(each).contains(_stored(text))) each,
+            ]..sort(),
+            [
+              for (final each in stored)
+                if (_asciiLower(each).contains(_asciiLower(text))) each,
+            ]..sort(),
+          ],
+        )
+        .toList();
     expect(found, expected);
   });
 }

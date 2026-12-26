@@ -81,10 +81,10 @@ final class LibrarySeed {
 
   LibrarySeed._({required this.db, required this.leases});
 
-  /// Opens the library on a new database in memory and writes the rows.
-  static Future<LibrarySeed> open(LeaseTracker leases) async {
+  /// Sets up the library on a new database in memory and writes the rows.
+  static Future<LibrarySeed> seed(LeaseTracker leases) async {
     final seed = LibrarySeed._(
-      db: await openLibrary(leases: leases),
+      db: await initializeLibrary(leases: leases),
       leases: leases,
     );
     seed._write();

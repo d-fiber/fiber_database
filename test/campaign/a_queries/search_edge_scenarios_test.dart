@@ -42,15 +42,15 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
     writer = writerOf(db: db, name: 'Hugo');
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   Novel novel(String title) => novelOf(db: db, writer: writer, title: title);
 
-  List<String> search(String text) => [for (final novel in db.novels.search(text).get()) novel.title];
+  List<String> search(String text) => db.novels.search(text).get().map((novel) => novel.title).toList();
 
   group('the words of the text', () {
     test('an accent typed as a letter and a combining mark finds the same '
@@ -127,25 +127,22 @@ void main() {
 
       // Act
       final results = [
-        for (final text in [
-          '*',
-          '"',
-          '""',
-          '(',
-          ')',
-          ':',
-          '^',
-          '+',
-          '-',
-          'NEAR(',
-          'AND',
-          'OR NOT',
-          '',
-          '   ',
-          '\u0000',
-        ])
-          search(text),
-      ];
+        '*',
+        '"',
+        '""',
+        '(',
+        ')',
+        ':',
+        '^',
+        '+',
+        '-',
+        'NEAR(',
+        'AND',
+        'OR NOT',
+        '',
+        '   ',
+        '\u0000',
+      ].map(search).toList();
 
       // Assert
       expect(results, everyElement(isEmpty));
@@ -218,11 +215,11 @@ void main() {
       expect(search('epsilon'), ['Epsilon']);
     });
 
-    test('follows an upsert of an existing row and an import of a backup', () {
+    test('follows a save of an existing row and an import of a backup', () {
       // Arrange
       final first = novel('Alpha');
       final backup = db.exportJson();
-      db.novels.upsert(first.copyWith(title: 'Omega')).orThrow();
+      db.novels.save(first.copyWith(title: 'Omega')).orThrow();
       final afterUpsert = [search('alpha'), search('omega')];
 
       // Act

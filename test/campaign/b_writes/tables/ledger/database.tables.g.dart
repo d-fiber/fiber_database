@@ -4,7 +4,6 @@
 // ignore_for_file: type=lint, invalid_use_of_internal_member, invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 import 'package:fiber_database/fiber_database.dart' as db;
-import 'package:sqlite3/common.dart' as sql;
 
 import 'account.dart';
 import 'badge.dart';
@@ -14,31 +13,13 @@ import 'post.dart';
 import 'slot.dart';
 import 'topic.dart';
 
-/// The tables of this package: open them once with [open], then read and write each table through its getter.
+/// The tables of this package: build them, await [initialize] once, then read and write each table through its getter.
 final class LedgerTables extends db.ModuleDatabase {
-  LedgerTables._(super.lease);
+  /// The tables of this package, which read nothing until [initialize].
+  LedgerTables() : super(module);
 
   /// The module of these tables, whose versions are recorded in `lib/gen/database/schema.g.dart`.
   static const db.DatabaseModule module = _LedgerModule();
-
-  /// Opens the tables, bringing them up to date first; [close] releases them.
-  ///
-  /// [database] and [keys] replace the file and the system key store in a test.
-  ///
-  /// [clock] replaces the time the tables read (`@CreatedAt`, `@UpdatedAt`, expiry, trash), in a test.
-  static Future<LedgerTables> open({
-    sql.CommonDatabase? database,
-    db.DatabaseKeyStore keys = const db.DatabaseKeyStore.secure(),
-    db.DatabaseClock clock = db.systemClock,
-  }) async =>
-      LedgerTables._(await db.Database.open(module: module, database: database, keys: keys, clock: clock))
-        .._purgeExpired();
-
-  /// Opens the tables on an empty database in memory, for a test.
-  ///
-  /// [clock] replaces the time the tables read (`@CreatedAt`, `@UpdatedAt`, expiry, trash), in a test.
-  static Future<LedgerTables> inMemory({db.DatabaseClock? clock}) async =>
-      LedgerTables._(await db.ModuleDatabase.leaseInMemory(module, clock: clock)).._purgeExpired();
 
   @override
   List<String> get tableNames => const [
@@ -63,9 +44,8 @@ final class LedgerTables extends db.ModuleDatabase {
     _topicShape,
   ];
 
-  void _purgeExpired() {
-    pings.purgeExpired();
-  }
+  @override
+  List<db.ExpiredRows> get expiredRows => [pings.expired];
 
   /// The table of [Account].
   late final db.TableClient<Account, int, AccountWhere, AccountUpdates, AccountDraft> accounts = db.TableClient(
@@ -853,8 +833,8 @@ extension CommentRefExtension on db.Ref<Comment> {
   /// The key of the row referred to.
   int get id => key as int;
 
-  /// The row referred to, read from [tables], or `null`.
-  Comment? load(LedgerTables tables) => tables.comments.resolve(this);
+  /// The row referred to, read from [tables], or `null` when it is deleted.
+  Comment? get(LedgerTables tables) => tables.comments.key(id).get();
 }
 
 /// The shape of the table of [Ping].
@@ -1206,8 +1186,8 @@ extension PostRefExtension on db.Ref<Post> {
   /// The key of the row referred to.
   int get id => key as int;
 
-  /// The row referred to, read from [tables], or `null`.
-  Post? load(LedgerTables tables) => tables.posts.resolve(this);
+  /// The row referred to, read from [tables], or `null` when it is deleted.
+  Post? get(LedgerTables tables) => tables.posts.key(id).get();
 }
 
 /// The shape of the table of [Slot].

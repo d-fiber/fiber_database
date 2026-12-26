@@ -45,11 +45,11 @@ void main() {
 
   setUp(() async {
     file = EncryptedNotes();
-    database = await file.open();
+    database = await file.initializeTables();
   });
 
-  tearDown(() {
-    database.close();
+  tearDown(() async {
+    await database.dispose();
     file.delete();
   });
 
@@ -58,7 +58,7 @@ void main() {
 
     final note = database.notes.insert(draft).orThrow();
 
-    final read = database.notes.find(note.id);
+    final read = database.notes.key(note.id).get();
     expect(read?.text, 'Buy milk');
     expect(read?.priority, Priority.high);
     expect(read?.pinnedAt, isNull);
@@ -69,7 +69,7 @@ void main() {
 
   test('a filter keeps the pinned notes that match, newest first', () {
     final pinned = DateTime.utc(2026, 11, 29);
-    database.notes.insertAll([
+    database.notes.all.insert([
       NoteDraft(text: 'Dart one', pinnedAt: pinned),
       const NoteDraft(text: 'Dart two'),
       NoteDraft(text: 'Flutter', pinnedAt: pinned),
@@ -89,11 +89,11 @@ void main() {
     final pinned = DateTime.utc(2026, 11, 29);
 
     database.notes.where((o) => o.id.eq(note.id)).update((o) => o.pinnedAt(pinned));
-    final afterUpdate = database.notes.find(note.id);
-    database.notes.delete(note);
+    final afterUpdate = database.notes.key(note.id).get();
+    database.notes.key(note.id).delete();
 
     expect(afterUpdate?.pinnedAt, pinned);
-    expect(database.notes.find(note.id), isNull);
+    expect(database.notes.key(note.id).get(), isNull);
   });
 
   test('stream gives the rows again after a write', () async {
@@ -110,7 +110,7 @@ void main() {
 
   test('a note filed in a folder reads it back, and filters by it', () {
     final ideas = database.folders.insert(const FolderDraft('Ideas')).orThrow();
-    database.notes.insertAll([NoteDraft(text: 'Write a song', folder: ideas), const NoteDraft(text: 'Buy milk')]);
+    database.notes.all.insert([NoteDraft(text: 'Write a song', folder: ideas), const NoteDraft(text: 'Buy milk')]);
 
     final filed = database.notes.where((o) => o.folder.name.eq('Ideas')).get();
 
@@ -120,7 +120,7 @@ void main() {
 
   test('a search finds the notes whatever the case and the accents, and a '
       'text too long is refused', () {
-    database.notes.insertAll(const [NoteDraft(text: 'Café au lait'), NoteDraft(text: 'Thé vert')]);
+    database.notes.all.insert(const [NoteDraft(text: 'Café au lait'), NoteDraft(text: 'Thé vert')]);
 
     final found = database.notes.search('CAFE').get();
     final tooLong = database.notes.insert(NoteDraft(text: 'x' * 501));
@@ -130,9 +130,10 @@ void main() {
   });
 
   test('the tables open in memory for a test, and a folder lists its notes', () async {
-    database.close();
-    final memory = await DatabaseExampleTables.inMemory();
-    addTearDown(memory.close);
+    await database.dispose();
+    final memory = DatabaseExampleTables();
+    await memory.initialize(isInMemory: true);
+    addTearDown(memory.dispose);
     final folder = memory.folders.insert(const FolderDraft('Home')).orThrow();
 
     memory.notes.insert(NoteDraft(text: 'Milk', folder: folder)).orThrow();

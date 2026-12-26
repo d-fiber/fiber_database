@@ -39,6 +39,8 @@ import 'package:sqlite3/common.dart';
 /// [close] frees them all when the lease is released.
 @internal
 final class StatementCache {
+  static List<List<List<Object?>>>? _recording;
+
   /// How many statements [recent] keeps, the least recently used freed
   /// first.
   static const int recentCapacity = 32;
@@ -73,8 +75,6 @@ final class StatementCache {
     }
     return prepared;
   }
-
-  static List<List<List<Object?>>>? _recording;
 
   /// What [read] returns, the rows of every read it runs added to [raw],
   /// in order.

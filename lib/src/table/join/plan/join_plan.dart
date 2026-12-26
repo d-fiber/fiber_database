@@ -188,7 +188,7 @@ final class JoinPlan {
 
   /// The rows [read] returns, read again after each write of the tables
   /// of this join.
-  Stream<List<R>> follow<R>(List<R> Function() read, {bool isDistinct = true}) => followedRows(
+  Stream<List<R>> follow<R>({required List<R> Function() read, bool isDistinct = true}) => followedRows(
     owner: owner,
     tables: {for (final side in sides) ...side.tree.tables},
     read: read,
@@ -197,9 +197,7 @@ final class JoinPlan {
 
   int? _limitOf(int? atMost) {
     final current = limit;
-    if (atMost == null || (current != null && current <= atMost)) {
-      return current;
-    }
+    if (atMost == null || (current != null && current <= atMost)) return current;
     return atMost;
   }
 
@@ -232,7 +230,7 @@ final class JoinPlan {
         continue;
       }
       statement.write(' LEFT JOIN ');
-      final related = {for (final node in tree.nodes.skip(1)) node.alias};
+      final related = tree.nodes.skip(1).map((node) => node.alias).toSet();
       if (on.aliases.any(related.contains)) {
         statement.write('(');
         tree.writeFrom(statement);

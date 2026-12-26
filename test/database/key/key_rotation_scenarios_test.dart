@@ -53,16 +53,16 @@ final class _FailingKeyStore implements DatabaseKeyStore {
   _FailingKeyStore get _root => _parent ?? this;
 
   @override
-  Future<DatabaseKey?> read() => inner.read();
+  Future<DatabaseKey?> get() => inner.get();
 
   @override
-  Future<void> write(DatabaseKey key) async {
+  Future<void> save(DatabaseKey key) async {
     _check();
     if (_parent == null && key == refused) {
       refused = null;
       throw StateError('The keychain refuses the key.');
     }
-    await inner.write(key);
+    await inner.save(key);
   }
 
   @override

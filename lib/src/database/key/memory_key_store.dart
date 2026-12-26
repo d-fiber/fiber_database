@@ -30,7 +30,6 @@
 import 'package:fiber_database/src/database/key/database_key.dart';
 import 'package:fiber_database/src/database/key/database_key_store.dart';
 import 'package:fiber_database/src/database/key/key_name.dart';
-import 'package:meta/meta.dart';
 
 /// A key store in memory, for tests.
 ///
@@ -41,10 +40,9 @@ import 'package:meta/meta.dart';
 /// final keys = MemoryKeyStore();
 /// await Database.initialize(keys: keys);
 /// keys.key = null; // the key is lost
-/// keys.refuses = true; // the device refuses every read and write
+/// keys.isRefusing = true; // the device refuses every get and save
 /// keys.failingReads = 2; // the next two reads fail, as a Keystore may
 /// ```
-@visibleForTesting
 final class MemoryKeyStore implements DatabaseKeyStore {
   /// The key kept, `null` when there is none.
   DatabaseKey? key;
@@ -65,7 +63,7 @@ final class MemoryKeyStore implements DatabaseKeyStore {
   MemoryKeyStore();
 
   @override
-  Future<DatabaseKey?> read() async {
+  Future<DatabaseKey?> get() async {
     reads++;
     _checkAccess();
     if (failingReads > 0) {
@@ -76,7 +74,7 @@ final class MemoryKeyStore implements DatabaseKeyStore {
   }
 
   @override
-  Future<void> write(DatabaseKey key) async {
+  Future<void> save(DatabaseKey key) async {
     _checkAccess();
     this.key = key;
   }

@@ -17,7 +17,7 @@
   <a href="https://github.com/d-fiber/fiber_database/blob/main/CHANGELOG.md">Changelog</a>
 </p>
 
-You describe your tables as plain Dart classes marked `@Table`, and the builder writes their typed tables and their migrations, so you never write SQL. Every query is synchronous. The key never leaves the device, so a lost key means lost data: the database moves the unreadable file aside and starts empty, unless it is opened with `isRecoveryAllowed: false`, as code woken in the background should.
+You describe your tables as plain Dart classes marked `@Table`, and the builder writes their typed tables and their migrations, so you never write SQL. Every query is synchronous. The key never leaves the device, so a lost key means lost data: the database moves the unreadable file aside and starts empty, unless it is initialized with `isRecoveryAllowed: false`, as code woken in the background should.
 
 |             | Android | iOS | Linux           | macOS | Web           | Windows |
 |-------------|---------|-----|-----------------|-------|---------------|---------|
@@ -62,13 +62,33 @@ final class Note {
 }
 
 Future<void> main() async {
-  final db = await MyAppTables.open();
-  db.notes.insert(const NoteDraft('Buy milk'));
+  final db = MyAppTables();
+  await db.initialize();
+  final note = db.notes.insert(const NoteDraft('Buy milk')).orThrow();
   db.notes.all.stream().listen((notes) => print('${notes.length} notes'));
+  db.notes.key(note.id).update((o) => o.text('Buy oat milk'));
+  db.notes.key(note.id).delete();
+  await db.dispose();
 }
 ```
 
-`dart run build_runner build` writes `MyAppTables` for the package `my_app`, with one table per model and a draft, `NoteDraft`, for the rows to insert.
+`dart run build_runner build` writes `MyAppTables` for the package `my_app`, with one table per model and a draft, `NoteDraft`, for the rows to insert. Building `MyAppTables()` reads nothing; `initialize` opens the database and brings the tables up to date, and `isInitialized` tells when it is done.
+
+Every read and write names its rows first, then what to do with them: `all`, `key(id)`, `keys(ids)`, `where(...)` or `order(...)`, then `get()`, `stream()`, `count()`, `exists()`, `update(...)` or `delete()`. A DAO hands them out as a `ListSelection` or a `KeySelection`:
+
+```dart
+final class NotesDao {
+  NotesDao(this._db);
+
+  final MyAppTables _db;
+
+  ListSelection<Note> get all => ListSelection.of(_db.notes.order(column: (o) => o.text));
+
+  KeySelection<Note> key(int id) => KeySelection.of(_db.notes.key(id));
+
+  void save(Note note) => _db.notes.save(note).orThrow();
+}
+```
 
 The `database` tab of Flutter DevTools is turned on in the `devtools_options.yaml` of the app:
 

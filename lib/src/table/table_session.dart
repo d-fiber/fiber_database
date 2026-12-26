@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:fiber_database/src/devtools/query_log.dart';
+import 'package:fiber_database/src/error/database_setup_error.dart';
 import 'package:fiber_database/src/schema/sql/sql_identifier.dart';
 import 'package:fiber_database/src/table/change/followed_rows.dart';
 import 'package:fiber_database/src/table/change/table_changes.dart';
@@ -53,6 +54,7 @@ import 'package:fiber_database/src/table/write/result/rule_broken_exception.dart
 import 'package:fiber_database/src/table/write/result/stale_write_exception.dart';
 import 'package:fiber_database/src/table/write/result/write_conflict.dart';
 import 'package:fiber_database/src/table/write/result/write_result.dart';
+import 'package:fiber_database/src/table/write/rows/row_writes.dart';
 import 'package:fiber_database/src/table/write/statement/write_plan.dart';
 import 'package:fiber_database/src/table/write/statement/write_statements.dart';
 import 'package:fiber_database/src/table/write/updates.dart';
@@ -87,6 +89,10 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
   /// The text of its writes.
   late final WriteStatements<T, K, W, U, D> writes = WriteStatements(plan);
 
+  /// Its writes by draft, by row and by key, which the table, its queries
+  /// and its key selections share.
+  late final RowWrites<T, K, W, U, D> rows = RowWrites(this);
+
   /// The writer of its lists.
   late final LinkWriter links = LinkWriter(statements: owner.statements, lists: shape.lists);
   DateTime? _lastPurge;
@@ -94,12 +100,12 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
   late final List<String> _deleted = [..._written, ...shape.cascades];
   static const int _restrictCode = 1811;
 
-  /// The text of [selectAll], written once since a wide table names tens
+  /// The text of [selectRows], written once since a wide table names tens
   /// of columns.
-  late final String selectAllText = _selectAllText();
+  late final String selectRowsText = _selectRowsText();
 
   /// The text of a read of the row of one key, written once.
-  late final String findText = _findText();
+  late final String keyLookupText = _keyLookupText();
 
   /// The table of [shape] in [owner].
   TableSession({required this.owner, required this.shape})
@@ -186,19 +192,27 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
       rows: rows,
       trees: [PlacedTree(tree: tree, base: 0)],
     );
-    return [for (final row in rows) shape.read(RowValues(row), 0, loaded)];
+    return rows.map((row) => shape.read(RowValues(row), 0, loaded)).toList();
   }
 
   /// The single value of the single row [statement] selects.
-  Object? readValue(SqlStatement statement) => queryLog.timed(
-    sql: statement.text,
-    run: () => owner.statements.select(sql: statement.text, parameters: statement.parameters).rows.single.single,
-  );
+  Object? readValue(SqlStatement statement) => _selected(statement).single.single;
 
   @override
-  List<List<Object?>> readRows(SqlStatement statement) => queryLog.timed(
+  List<List<Object?>> readRows(SqlStatement statement) => _selected(statement);
+
+  /// The rows [statement] selects; a sum past the largest `int` throws a
+  /// [DatabaseSumOverflowError] rather than the error of SQLite.
+  List<List<Object?>> _selected(SqlStatement statement) => queryLog.timed(
     sql: statement.text,
-    run: () => owner.statements.select(sql: statement.text, parameters: statement.parameters).rows,
+    run: () {
+      try {
+        return owner.statements.select(sql: statement.text, parameters: statement.parameters).rows;
+      } on SqliteException catch (failure) {
+        if (failure.message != 'integer overflow') rethrow;
+        throw DatabaseSumOverflowError(shape.name);
+      }
+    },
   );
 
   /// The statement [sql], kept while the lease is held.
@@ -335,13 +349,13 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
   /// The rows [read] returns, read again after each write of this table or
   /// of the tables of its related rows and lists.
   @override
-  Stream<List<R>> follow<R>(List<R> Function() read, {bool isDistinct = true}) =>
+  Stream<List<R>> follow<R>({required List<R> Function() read, bool isDistinct = true}) =>
       followedRows(owner: owner, tables: tree.tables, read: read, isDistinct: isDistinct);
 
   /// A new statement that reads every column of [tree].
-  SqlStatement selectAll() => SqlStatement()..write(selectAllText);
+  SqlStatement selectRows() => SqlStatement()..write(selectRowsText);
 
-  String _selectAllText() {
+  String _selectRowsText() {
     final statement = SqlStatement()..write('SELECT ');
     tree.writeColumns(statement);
     statement.write(' FROM ');
@@ -349,10 +363,10 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
     return statement.text;
   }
 
-  String _findText() {
-    final statement = selectAll()..write(' WHERE ');
+  String _keyLookupText() {
+    final statement = selectRows()..write(' WHERE ');
     final key = KeyMembership(
-      columns: [for (final column in shape.keyColumnNames) ColumnRef(alias: alias, name: column)],
+      columns: shape.keyColumnNames.map((column) => ColumnRef(alias: alias, name: column)).toList(),
       keys: [List<Object>.filled(shape.keyColumnNames.length, 0)],
     );
     (bothOf(condition: key, also: visibility()) ?? key).writeTo(statement);

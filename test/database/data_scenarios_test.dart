@@ -63,7 +63,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -154,7 +154,7 @@ void main() {
     ];
 
     // Act
-    final stored = [for (final value in values) readBack(column: 'text', value: value)];
+    final stored = values.map((value) => readBack(column: 'text', value: value)).toList();
 
     // Assert
     expect(stored, values);
@@ -192,7 +192,7 @@ void main() {
     const columns = ['text', 'number', 'whole', 'bytes'];
 
     // Act
-    final stored = [for (final column in columns) readBack(column: column, value: null)];
+    final stored = columns.map((column) => readBack(column: column, value: null)).toList();
 
     // Assert
     expect(stored, everyElement(isNull));
@@ -203,7 +203,7 @@ void main() {
     const values = [-9223372036854775808, 9223372036854775807, 0, -1];
 
     // Act
-    final stored = [for (final value in values) readBack(column: 'whole', value: value)];
+    final stored = values.map((value) => readBack(column: 'whole', value: value)).toList();
 
     // Assert
     expect(stored, values);
@@ -225,7 +225,7 @@ void main() {
     const values = [double.infinity, double.negativeInfinity, 5e-324];
 
     // Act
-    final stored = [for (final value in values) readBack(column: 'number', value: value)];
+    final stored = values.map((value) => readBack(column: 'number', value: value)).toList();
 
     // Assert
     expect(stored, values);
@@ -251,7 +251,7 @@ void main() {
   test('the data survives closing and opening the file again', () async {
     // Arrange
     database.execute("INSERT INTO data_values (text) VALUES ('kept')");
-    leases.releaseAll();
+    leases.release();
 
     // Act
     final lease = await leases.open(module: _dataModule(), database: await folder.open());

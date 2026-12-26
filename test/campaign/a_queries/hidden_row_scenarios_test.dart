@@ -41,10 +41,10 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    db = await openCatalog(leases);
+    db = await initializeCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   /// Inserts a visit of [page] that expires [after] from now, written by
   /// hand since the table stamps every insert with the time of now.
@@ -60,7 +60,7 @@ void main() {
     setUp(() {
       kept = db.memos.insert(const MemoDraft('kept')).orThrow();
       deleted = db.memos.insert(const MemoDraft('deleted')).orThrow();
-      db.memos.delete(deleted).orThrow();
+      db.memos.key(deleted.id).delete().orThrow();
     });
 
     test('is left out of every read of the table', () {
@@ -73,7 +73,7 @@ void main() {
         'exists': db.memos.where((o) => o.id.eq(deleted.id)).exists(),
         'first': db.memos.where((o) => o.text.eq('deleted')).first(),
         'one': db.memos.where((o) => o.text.eq('deleted')).one(),
-        'find': db.memos.find(deleted.id),
+        'find': db.memos.key(deleted.id).get(),
         'select': db.memos.all.select((o) => o.text).get(),
         'sum': db.memos.all.sum((o) => o.id),
         'max': db.memos.all.max((o) => o.id),
@@ -103,7 +103,7 @@ void main() {
       // Act
       final trashed = db.memos.trashed.get().map((m) => m.id).toList();
       final trashedCount = db.memos.trashed.count();
-      db.memos.restore(deleted.id).orThrow();
+      db.memos.key(deleted.id).restore().orThrow();
       final after = db.memos.all.count();
 
       // Assert
@@ -132,26 +132,26 @@ void main() {
           .toList();
       final left = db.novels
           .leftJoin(other: db.memos, on: (n, m) => m.text.eqColumn(n.title))
-          .order(column: (n, m) => n.title)
+          .order(column: (n, _) => n.title)
           .get()
           .map((row) => row.second?.text)
           .toList();
       final third = db.writers
           .join(other: db.novels, on: (w, n) => n.writer.id.eqColumn(w.id))
-          .join(other: db.memos, on: (w, n, m) => m.text.eqColumn(n.title))
+          .join(other: db.memos, on: (_, n, m) => m.text.eqColumn(n.title))
           .get()
           .map((row) => row.third.text)
           .toList();
       final thirdLeft = db.writers
           .join(other: db.novels, on: (w, n) => n.writer.id.eqColumn(w.id))
-          .leftJoin(other: db.memos, on: (w, n, m) => m.text.eqColumn(n.title))
-          .order(column: (w, n, m) => n.title)
+          .leftJoin(other: db.memos, on: (_, n, m) => m.text.eqColumn(n.title))
+          .order(column: (_, n, _) => n.title)
           .get()
           .map((row) => row.third?.text)
           .toList();
       final counted = db.novels
           .leftJoin(other: db.memos, on: (n, m) => m.text.eqColumn(n.title))
-          .order(column: (n, m) => n.title)
+          .order(column: (n, _) => n.title)
           .countPerFirst()
           .map((row) => row.count)
           .toList();
@@ -177,7 +177,7 @@ void main() {
         'get': db.visits.all.get().map((v) => v.page).toList(),
         'count': db.visits.all.count(),
         'exists': db.visits.where((o) => o.page.eq('old')).exists(),
-        'find': db.visits.find(1),
+        'find': db.visits.key(1).get(),
         'select': db.visits.all.select((o) => o.page).get(),
         'min': db.visits.all.min((o) => o.createdAt) != null,
         'group': db.visits.groupBy((o) => o.page).count().get().length,

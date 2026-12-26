@@ -43,7 +43,8 @@
 ///   final String text;
 /// }
 ///
-/// final db = await MyAppTables.open();
+/// final db = MyAppTables();
+/// await db.initialize();
 /// db.notes.insert(const NoteDraft(text: 'Buy milk'));
 /// final notes = db.notes.all.stream();
 /// ```
@@ -87,7 +88,9 @@ export 'package:fiber_database/src/database/recovery/database_recovery.dart';
 export 'package:fiber_database/src/database/recovery/database_unreadable_exception.dart';
 export 'package:fiber_database/src/error/database_setup_error.dart';
 export 'package:fiber_database/src/schema/table/on_change.dart';
+export 'package:fiber_database/src/table/client/expired_rows.dart';
 export 'package:fiber_database/src/table/client/table_client.dart';
+export 'package:fiber_database/src/table/client/unique_columns.dart';
 export 'package:fiber_database/src/table/field/column_scope.dart';
 export 'package:fiber_database/src/table/field/columns.dart';
 export 'package:fiber_database/src/table/field/field.dart';
@@ -107,6 +110,9 @@ export 'package:fiber_database/src/table/query/aggregate/aggregate_value.dart';
 export 'package:fiber_database/src/table/query/aggregate/group.dart';
 export 'package:fiber_database/src/table/query/aggregate/grouped_query.dart';
 export 'package:fiber_database/src/table/query/aggregate/having_condition.dart';
+export 'package:fiber_database/src/table/query/key_query.dart';
+export 'package:fiber_database/src/table/query/key_selection.dart';
+export 'package:fiber_database/src/table/query/list_selection.dart';
 export 'package:fiber_database/src/table/query/page/table_cursor.dart';
 export 'package:fiber_database/src/table/query/page/table_page.dart';
 export 'package:fiber_database/src/table/query/page/table_page_request.dart';
@@ -115,6 +121,7 @@ export 'package:fiber_database/src/table/query/search_query.dart';
 export 'package:fiber_database/src/table/query/select/select_query.dart';
 export 'package:fiber_database/src/table/query/select/selected2.dart';
 export 'package:fiber_database/src/table/query/select/selected3.dart';
+export 'package:fiber_database/src/table/query/selection.dart';
 export 'package:fiber_database/src/table/query/sort_order.dart';
 export 'package:fiber_database/src/table/read/loaded.dart';
 export 'package:fiber_database/src/table/relation/included.dart';
@@ -145,4 +152,4 @@ export 'package:fiber_database/src/table/write/result/write_conflict.dart';
 export 'package:fiber_database/src/table/write/result/write_result.dart';
 export 'package:fiber_database/src/table/write/seed_rows.dart';
 export 'package:fiber_database/src/table/write/updates.dart';
-export 'package:fiber_observable/fiber_observable.dart' show Observable;
+export 'package:fiber_observable/fiber_observable.dart' show NotInitializedError, Observable;

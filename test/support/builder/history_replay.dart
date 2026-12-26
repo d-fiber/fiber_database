@@ -68,14 +68,14 @@ void replayOn({required Database database, required ModuleHistory history, requi
 /// order of their statements. Only the tables whose name starts with
 /// [prefix] are described.
 List<String> schemaOf({required CommonDatabase database, String prefix = ''}) {
-  final tables = [
-    for (final row in database.select(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND "
-      "name NOT LIKE 'sqlite_%' AND substr(name, 1, ?) = ? ORDER BY name",
-      [prefix.length, prefix],
-    ))
-      row['name']! as String,
-  ];
+  final tables = database
+      .select(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND "
+        "name NOT LIKE 'sqlite_%' AND substr(name, 1, ?) = ? ORDER BY name",
+        [prefix.length, prefix],
+      )
+      .map((row) => row['name']! as String)
+      .toList();
   return [
     for (final table in tables) ...[
       'table $table',
@@ -95,7 +95,7 @@ String _column(Row column) =>
     'default=${column['dflt_value']}';
 
 String _index({required CommonDatabase database, required Row index}) {
-  final columns = [for (final column in database.select('PRAGMA index_info("${index['name']}")')) column['name']];
+  final columns = database.select('PRAGMA index_info("${index['name']}")').map((column) => column['name']).toList();
   return '  index ${index['name']} unique=${index['unique']}'
       '${index['partial'] == 1 ? ' partial' : ''} on '
       '${columns.join(',')}';

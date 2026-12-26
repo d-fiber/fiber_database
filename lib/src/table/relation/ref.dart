@@ -37,12 +37,13 @@ import 'package:meta/meta.dart';
 /// it; `final Ref<Folder>? parent` keeps the key alone. A write whose
 /// reference names no row is rejected.
 ///
-/// The generated code adds a `ref` getter to each model, a typed `id` and
-/// a `load` to each `Ref` of it, and `resolve` to its table:
+/// The generated code adds a `ref` getter to each model, and a typed `id`
+/// and a `get` to each `Ref` of it, which reads the row from the tables:
 ///
 /// ```dart
-/// final child = db.folders.insert(FolderDraft(name: 'b', parent: root.ref));
-/// final parent = db.folders.resolve(child.orThrow().parent!);
+/// final child = db.folders.insert(FolderDraft(name: 'b', parent: root.ref)).orThrow();
+/// final parent = child.parent!.get(db);           // Folder?
+/// final same = db.folders.key(child.parent!.id).get();
 /// ```
 @immutable
 final class Ref<T extends Object> {

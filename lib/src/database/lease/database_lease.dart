@@ -30,7 +30,7 @@
 import 'package:fiber_database/src/database/clock/database_clock.dart';
 import 'package:fiber_database/src/database/lease/database_connection.dart';
 import 'package:fiber_database/src/database/module/database_module.dart';
-import 'package:fiber_database/src/error/database_setup_error.dart';
+import 'package:fiber_observable/fiber_observable.dart';
 import 'package:meta/meta.dart';
 import 'package:sqlite3/common.dart';
 
@@ -71,12 +71,15 @@ final class DatabaseLease {
   /// Every module shares it: touch only the tables of [module], and never
   /// close it.
   ///
-  /// Throws a [DatabaseLeaseReleasedError] after [release], and after
-  /// `Database.reset()` in a test.
+  /// Throws a [NotInitializedError] after [release], and after
+  /// `Database.reset()` in a test: take a new lease with `Database.open`.
   CommonDatabase get database {
     final connection = _connection;
     if (connection == null || connection.isClosed) {
-      throw DatabaseLeaseReleasedError(module.name);
+      throw NotInitializedError(
+        name: 'DatabaseLease',
+        remedy: 'the lease was released; take a new one with Database.open(module:)',
+      );
     }
     return connection.database;
   }

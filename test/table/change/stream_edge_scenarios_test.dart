@@ -45,17 +45,17 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
-  test('several watches of one table each read every change', () async {
+  test('several streams of one table each read every change', () async {
     // Arrange
     final seen = [<int>[], <int>[], <int>[]];
-    final subscriptions = [
-      for (final list in seen) stress.measures.all.stream().listen((rows) => list.add(rows.length)),
-    ];
+    final subscriptions = seen
+        .map((list) => stress.measures.all.stream().listen((rows) => list.add(rows.length)))
+        .toList();
     await pumpEventQueue();
 
     // Act
@@ -75,7 +75,7 @@ void main() {
     ]);
   });
 
-  test('a watch cancelled while it is given rows gives nothing more, and '
+  test('a stream cancelled while it is given rows gives nothing more, and '
       'leaves the others going', () async {
     // Arrange
     final first = <int>[];
@@ -102,17 +102,17 @@ void main() {
     expect(second, [0, 1, 2]);
   });
 
-  test('a filtered watch reads again for a write of its table it does not '
+  test('a filtered stream reads again for a write of its table it does not '
       'match, and emits only when asked to emit every read', () async {
     // Arrange
     final seen = <int>[];
     final distinct = <int>[];
     final kept = stress.measures
-        .where((o) => o.label.eq('watched'))
+        .where((o) => o.label.eq('followed'))
         .stream()
         .listen((rows) => distinct.add(rows.length));
     final subscription = stress.measures
-        .where((o) => o.label.eq('watched'))
+        .where((o) => o.label.eq('followed'))
         .stream(isDistinct: false)
         .listen((rows) => seen.add(rows.length));
     await pumpEventQueue();
@@ -130,7 +130,7 @@ void main() {
 
   test('another lease of the module is seen, SQL written by hand is not', () async {
     // Arrange
-    final other = await openStress(leases: leases);
+    final other = await initializeStress(leases: leases);
     final seen = <int>[];
     final subscription = stress.measures.all.stream().listen((rows) => seen.add(rows.length));
     await pumpEventQueue();
@@ -146,30 +146,32 @@ void main() {
     expect(seen, [0, 1]);
   });
 
-  test('a watch listened after its lease is released sends the typed error '
+  test('a stream listened after its lease is released sends the typed error '
       'and ends', () async {
     // Arrange
-    final released = await StressTables.open();
-    final watched = released.measures.all.stream();
-    released.close();
+    final released = StressTables();
+    await released.initialize();
+    final streamed = released.measures.all.stream();
+    await released.dispose();
     final errors = <Object>[];
     final done = Completer<void>();
 
     // Act
-    watched.listen((_) {}, onError: errors.add, onDone: done.complete);
+    streamed.listen((_) {}, onError: errors.add, onDone: done.complete);
     await done.future.timeout(const Duration(seconds: 1));
 
     // Assert
-    expect(errors.single, isA<DatabaseLeaseReleasedError>());
+    expect(errors.single, isA<NotInitializedError>());
   });
 
-  test('a watch whose lease is released while another lease holds the '
+  test('a stream whose lease is released while another lease holds the '
       'database ends at the release', () async {
     // Arrange
-    final watcher = await StressTables.open();
+    final follower = StressTables();
+    await follower.initialize();
     final events = <String>[];
     final done = Completer<void>();
-    watcher.measures.all.stream().listen(
+    follower.measures.all.stream().listen(
       (rows) => events.add('rows ${rows.length}'),
       onError: (Object error) => events.add('${error.runtimeType}'),
       onDone: done.complete,
@@ -177,31 +179,32 @@ void main() {
     await pumpEventQueue();
 
     // Act
-    watcher.close();
+    await follower.dispose();
     await done.future.timeout(const Duration(seconds: 1));
 
     // Assert
     expect(events, ['rows 0']);
   });
 
-  test('every watch ends when the last lease closes the database', () async {
+  test('every stream ends when the last lease closes the database', () async {
     // Arrange
-    leases.releaseAll();
-    final alone = await StressTables.open(database: sqlite3.openInMemory());
+    leases.release();
+    final alone = StressTables();
+    await alone.initialize(database: sqlite3.openInMemory());
     final done = Completer<void>();
     alone.measures.all.stream().listen((_) {}, onDone: done.complete);
     await pumpEventQueue();
 
     // Act
-    alone.close();
+    await alone.dispose();
     await done.future.timeout(const Duration(seconds: 1));
 
     // Assert
     expect(Database.isInitialized.value, isFalse);
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
   });
 
-  test('a thousand watches listened then cancelled leave no listener '
+  test('a thousand streams listened then cancelled leave no listener '
       'behind', () async {
     // Arrange
     final changes = TableChanges.of(stress.database);
@@ -215,10 +218,10 @@ void main() {
     await pumpEventQueue();
 
     // Assert
-    expect(changes.isWatched, isFalse);
+    expect(changes.isFollowed, isFalse);
   });
 
-  test('a paused watch reads the rows once it resumes', () async {
+  test('a paused stream reads the rows once it resumes', () async {
     // Arrange
     final seen = <int>[];
     final subscription = stress.measures.all.stream().listen((rows) => seen.add(rows.length));
@@ -244,7 +247,7 @@ void main() {
     var reads = 0;
     final subscription = stress.measures.all.stream().listen((_) => reads++);
     await pumpEventQueue();
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     for (var index = 0; index < 1000; index++) {
@@ -252,11 +255,11 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     }
     await pumpEventQueue();
-    watch.stop();
+    stopwatch.stop();
     await subscription.cancel();
 
     // Assert
     expect(reads, 1001);
-    expect(watch.elapsedMilliseconds, lessThan(2000));
+    expect(stopwatch.elapsedMilliseconds, lessThan(2000));
   });
 }

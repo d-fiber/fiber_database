@@ -53,7 +53,7 @@ final class LoggedStatement {
 
   /// Every statement of [json], the answer of `ext.database.queries`,
   /// the newest first.
-  static List<LoggedStatement> listOf(Map<String, Object?> json) => [
-    for (final entry in json['queries']! as List<Object?>) LoggedStatement.fromJson(entry! as Map<String, Object?>),
-  ];
+  static List<LoggedStatement> listOf(Map<String, Object?> json) => (json['queries']! as List<Object?>)
+      .map((entry) => LoggedStatement.fromJson(entry! as Map<String, Object?>))
+      .toList();
 }

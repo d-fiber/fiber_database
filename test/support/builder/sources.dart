@@ -41,13 +41,11 @@ String simpleModel({
   String key = 'final int id;',
   String annotation = '@Table()',
 }) {
-  final names = [
-    for (final field in [key, ...fields]) RegExp(r'(\w+);$').firstMatch(field.trim())![1],
-  ];
+  final names = [key, ...fields].map((field) => RegExp(r'(\w+);$').firstMatch(field.trim())![1]).toList();
   return modelFile('''
 $annotation
 final class $className {
-  const $className({${[for (final name in names) 'required this.$name'].join(', ')}});
+  const $className({${names.map((name) => 'required this.$name').toList().join(', ')}});
 
   $key
 

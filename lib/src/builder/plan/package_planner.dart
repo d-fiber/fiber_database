@@ -74,7 +74,7 @@ PackagePlan planPackage({
         file: file,
         module: package.module,
         version: published!.versions.length,
-        tables: [for (final table in publishedTables) table.name],
+        tables: publishedTables.map((table) => table.name).toList(),
       ),
     );
   }

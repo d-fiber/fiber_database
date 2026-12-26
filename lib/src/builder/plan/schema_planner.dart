@@ -194,7 +194,11 @@ final class SchemaPlanner {
     final columns = TableColumns(package);
     return {
       for (final model in package.models)
-        model.tableIn(_module): {for (final column in columns.tableOf(model).columns) column.name}
+        model.tableIn(_module): columns
+            .tableOf(model)
+            .columns
+            .map((column) => column.name)
+            .toSet()
             .difference(_written(model: model, columns: columns)),
     };
   }
@@ -208,9 +212,8 @@ final class SchemaPlanner {
   };
 
   /// The views the models declare now.
-  List<ViewSchema> get currentViews => [
-    for (final view in package.views) ViewSchema(name: view.viewIn(_module), query: view.query),
-  ];
+  List<ViewSchema> get currentViews =>
+      package.views.map((view) => ViewSchema(name: view.viewIn(_module), query: view.query)).toList();
 
   List<String> _seedsFor(int version) => [
     for (final seed in package.seeds)
@@ -333,7 +336,7 @@ final class SchemaPlanner {
   String _refusal({required SchemaVersion last, required List<String> notes, required int next}) =>
       'The tables of $_module changed since version ${last.version} ($file) '
       'in a way the builder does not migrate on its own:\n'
-      '${[for (final note in notes) '- $note'].join('\n')}\n'
+      '${notes.map((note) => '- $note').toList().join('\n')}\n'
       'Each of these changes could lose or misread the rows already stored '
       'on the devices that run version ${last.version}. Write version $next '
       'by hand: add to a library of the package\n'

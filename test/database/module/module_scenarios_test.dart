@@ -64,7 +64,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -122,7 +122,7 @@ void main() {
       migrations: [
         create('cart_0'),
         create('cart_1'),
-        DatabaseMigration.code((database) => throw const FormatException('bad')),
+        DatabaseMigration.code((_) => throw const FormatException('bad')),
         create('cart_3'),
       ],
     );
@@ -348,9 +348,7 @@ void main() {
     final module = TestModule(
       name: 'cart',
       migrations: [
-        DatabaseMigration.code(
-          (database) => Database.lease(TestModule(name: 'inner', migrations: [create('inner_a')])),
-        ),
+        DatabaseMigration.code((_) => Database.lease(TestModule(name: 'inner', migrations: [create('inner_a')]))),
       ],
     );
 

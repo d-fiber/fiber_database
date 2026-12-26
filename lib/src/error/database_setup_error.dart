@@ -78,20 +78,6 @@ final class DatabaseInvalidModuleNameError extends DatabaseSetupError {
       );
 }
 
-/// A lease was asked before `Database.initialize()` completed, or after
-/// the last lease closed the database.
-final class DatabaseNotInitializedError extends DatabaseSetupError {
-  /// The error of a lease asked while the database is closed.
-  DatabaseNotInitializedError()
-    : super(
-        name: 'DatabaseNotInitializedError',
-        message:
-            'The database of the app is not open: take the lease with '
-            'Database.open(), or await Database.initialize() right '
-            'before Database.lease().',
-      );
-}
-
 /// The app is built without encryption support, so the database would be
 /// readable outside of it.
 final class DatabaseNotEncryptedError extends DatabaseSetupError {
@@ -191,21 +177,6 @@ final class DatabaseDowngradeError extends DatabaseSetupError {
       );
 }
 
-/// A lease was read after it was released.
-final class DatabaseLeaseReleasedError extends DatabaseSetupError {
-  /// The module of the released lease.
-  final RawModuleName module;
-
-  /// The error of a lease of [module] read after its release.
-  DatabaseLeaseReleasedError(this.module)
-    : super(
-        name: 'DatabaseLeaseReleasedError',
-        message:
-            'The lease of the module ${module.value} was released: take a new '
-            'one with Database.lease().',
-      );
-}
-
 /// A `where`, `any` or `not` with no condition, which would otherwise
 /// match every row.
 final class DatabaseEmptyFilterError extends DatabaseSetupError {
@@ -260,12 +231,12 @@ final class DatabaseUnknownValueError extends DatabaseSetupError {
 
   /// The error of the stored name [value], which none of [choices] has.
   DatabaseUnknownValueError({required this.value, required List<Enum> choices})
-    : choices = [for (final choice in choices) choice.name],
+    : choices = choices.map((choice) => choice.name).toList(),
       super(
         name: 'DatabaseUnknownValueError',
         message:
             'A row holds "$value", which is no value of its enum anymore '
-            '(${[for (final choice in choices) choice.name].join(', ')}). A '
+            '(${choices.map((choice) => choice.name).toList().join(', ')}). A '
             'value removed from an enum stays in the rows already stored: '
             'keep it, or write a migration step that changes those rows.',
       );
@@ -284,6 +255,21 @@ final class DatabaseManyRowsError extends DatabaseSetupError {
             'one() found several rows of $table, so its condition does not name '
             'one row: name it by a unique column, or read the rows with get() '
             'or the first one with first().',
+      );
+}
+
+/// A sum of an `int` column went past the largest `int`.
+final class DatabaseSumOverflowError extends DatabaseSetupError {
+  /// The table of the sum.
+  final String table;
+
+  /// The error of a sum of [table] past the largest `int`.
+  DatabaseSumOverflowError(this.table)
+    : super(
+        name: 'DatabaseSumOverflowError',
+        message:
+            'A sum of $table went past the largest int, 9223372036854775807, '
+            'so it has no exact answer: sum fewer rows, or a double column.',
       );
 }
 
@@ -316,8 +302,8 @@ final class DatabaseWriteRejectedError extends DatabaseSetupError {
       );
 }
 
-/// An `upsertBy` named fields that are not unique together, so it could not
-/// tell which row the write replaces.
+/// A `unique(...)` picked fields that are not unique together, so its write
+/// could not tell which row it replaces.
 final class DatabaseNotUniqueError extends DatabaseSetupError {
   /// The table written to.
   final String table;
@@ -330,7 +316,7 @@ final class DatabaseNotUniqueError extends DatabaseSetupError {
     : super(
         name: 'DatabaseNotUniqueError',
         message:
-            'upsertBy on $table names ${columns.join(', ')}, which no unique '
+            'unique on $table picks ${columns.join(', ')}, which no unique '
             'index of the table covers: mark the field @Unique(), or add '
             'the group to @Table(unique: [...]), so that two rows never '
             'share these values.',

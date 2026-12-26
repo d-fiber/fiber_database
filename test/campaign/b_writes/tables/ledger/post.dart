@@ -37,12 +37,9 @@ import 'topic.dart';
 @Table(name: 'posts', onDelete: OnChange.cascade)
 final class Post {
   final int id;
-
   final Account author;
-
   @Searchable()
   final String body;
-
   final List<Topic> topics;
 
   const Post({required this.id, required this.author, required this.body, this.topics = const []});

@@ -34,12 +34,9 @@ import 'package:fiber_database/fiber_database.dart';
 @Table(name: 'slots', primaryKey: ['device', 'slot'], isWithoutRowId: true)
 final class Slot {
   final String device;
-
   final int slot;
-
   @Range(min: 0, max: 100)
   final int level;
-
   @UpdatedAt()
   final DateTime updatedAt;
 

@@ -35,11 +35,11 @@ import 'package:meta/meta.dart';
 import 'package:sqlite3/common.dart';
 
 /// The tables changed through the typed tables of one database, announced
-/// to the queries that watch them.
+/// to the queries that follow them.
 ///
 /// A write is announced once it is kept, so a transaction rolled back
 /// announces nothing. The writes made close together are announced once,
-/// so that a burst of writes reads a watched query again once.
+/// so that a burst of writes reads a followed query again once.
 @internal
 final class TableChanges {
   static final Expando<TableChanges> _all = Expando('the table changes');
@@ -47,7 +47,7 @@ final class TableChanges {
   final List<Set<String>> _transactions = [];
   final Set<String> _kept = {};
   bool _isScheduled = false;
-  bool _isWatchedInside = false;
+  bool _isFollowedInside = false;
 
   TableChanges._();
 
@@ -55,7 +55,7 @@ final class TableChanges {
   factory TableChanges.of(CommonDatabase database) => _all[database] ??= TableChanges._();
 
   /// Ends the announcements of [database], which closes: every query that
-  /// watches one of its tables ends.
+  /// follows one of its tables ends.
   static void closeOf(CommonDatabase database) {
     _all[database]?._close();
     _all[database] = null;
@@ -64,9 +64,9 @@ final class TableChanges {
   /// How many `transaction()` calls are running on the database.
   int get depth => _transactions.length;
 
-  /// Whether a query watches one of the tables, for the tests.
+  /// Whether a query follows one of the tables, for the tests.
   @visibleForTesting
-  bool get isWatched => _changes.hasListener;
+  bool get isFollowed => _changes.hasListener;
 
   /// An event each time one of [tables] changes while [lease] is held.
   ///
@@ -78,7 +78,7 @@ final class TableChanges {
   /// anyway, so that the listener reads the rows that stayed.
   Stream<void> seenBy({required DatabaseLease lease, required Set<String> tables}) => Stream<void>.multi((listener) {
     if (_transactions.isNotEmpty) {
-      _isWatchedInside = true;
+      _isFollowedInside = true;
     }
     final subscription = _changes.stream.listen((changed) {
       if (changed.any(tables.contains)) {
@@ -121,7 +121,7 @@ final class TableChanges {
   /// one, and are forgotten when it rolled back.
   void end(bool isCommitted) {
     final tables = _transactions.removeLast();
-    if (isCommitted || _isWatchedInside) {
+    if (isCommitted || _isFollowedInside) {
       if (_transactions.isEmpty) {
         _keep(tables);
       } else {
@@ -129,7 +129,7 @@ final class TableChanges {
       }
     }
     if (_transactions.isEmpty) {
-      _isWatchedInside = false;
+      _isFollowedInside = false;
     }
   }
 

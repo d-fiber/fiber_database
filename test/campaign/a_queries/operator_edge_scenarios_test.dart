@@ -47,14 +47,14 @@ void main() {
 
   setUp(() async {
     leases = LeaseTracker();
-    stress = await openStress(leases: leases);
+    stress = await initializeStress(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
-  List<int> ids(List<Measure> rows) => [for (final row in rows) row.id];
+  List<int> ids(List<Measure> rows) => rows.map((row) => row.id).toList();
 
-  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.insertAll(drafts).orThrow());
+  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.all.insert(drafts).orThrow());
 
   List<int> found(Filter<MeasureWhere> filter) => ids(stress.measures.where(filter).order(column: (o) => o.id).get());
 
@@ -182,7 +182,7 @@ void main() {
         1 / 3,
         2.2250738585072014e-308,
       ];
-      seed([for (final value in values) MeasureDraft(total: value)]);
+      seed(values.map((value) => MeasureDraft(total: value)).toList());
 
       // Act
       final count = stress.measures.where((o) => o.total.isIn(values)).count();
@@ -273,7 +273,7 @@ void main() {
         (o) => o.at.between(low: before, high: epoch.subtract(const Duration(microseconds: 1))),
       );
       final pastY2038 = found((o) => o.at.gt(DateTime.utc(2038)));
-      final read = stress.measures.find(b)!.at;
+      final read = stress.measures.key(b).get()!.at;
 
       // Assert
       expect(order, [d, b, c, e, a]);
@@ -477,7 +477,7 @@ void main() {
       // Act
       final ends = found((o) => o.label.endsWith('a😀'));
       final equal = found((o) => o.label.eq(long));
-      final read = stress.measures.find(row)!.label;
+      final read = stress.measures.key(row).get()!.label;
 
       // Assert
       expect(ends, [row]);

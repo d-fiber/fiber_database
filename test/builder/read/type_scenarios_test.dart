@@ -494,6 +494,6 @@ final class Note {
 
     // Assert
     final rows = database.select('SELECT length(bytes) AS size FROM notes_notes');
-    expect([for (final row in rows) row['size']], [0, 1 << 20]);
+    expect(rows.map((row) => row['size']).toList(), [0, 1 << 20]);
   });
 }
