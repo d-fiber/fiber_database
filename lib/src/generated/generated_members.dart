@@ -38,7 +38,7 @@ import 'package:fiber_database/src/table/write/updates.dart';
 /// What the generated columns read of the columns they extend.
 ///
 /// The generated tables call it; an app does not.
-extension GeneratedColumns<R extends Object> on Columns<R> {
+extension GeneratedColumnsExtension<R extends Object> on Columns<R> {
   /// The scope the generated columns write their conditions to, and build
   /// their related and embedded columns from.
   ///
@@ -54,7 +54,7 @@ extension GeneratedColumns<R extends Object> on Columns<R> {
 /// are built on.
 ///
 /// The generated tables call it; an app does not.
-extension GeneratedColumnScope<R extends Object> on ColumnScope<R> {
+extension GeneratedColumnScopeExtension<R extends Object> on ColumnScope<R> {
   /// The scope of the row the column [column] relates to, through its key
   /// [key], named [segment] in the joins.
   ///
@@ -76,7 +76,7 @@ extension GeneratedColumnScope<R extends Object> on ColumnScope<R> {
 /// What the generated extension of a table reads of it.
 ///
 /// The generated tables call it; an app does not.
-extension GeneratedTableClient<
+extension GeneratedTableClientExtension<
   T extends Object,
   K extends Object,
   W extends Where<W>,
