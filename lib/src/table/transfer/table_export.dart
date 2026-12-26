@@ -63,20 +63,14 @@ final class TableExport {
     if (table is! String || columns is! List<Object?> || rows is! List<Object?>) {
       throw const FormatException('A table needs its table, columns and rows.');
     }
-    return TableExport(
-      table: table,
-      columns: [for (final column in columns) _text(column)],
-      rows: [for (final row in rows) _row(row)],
-    );
+    return TableExport(table: table, columns: columns.map(_text).toList(), rows: rows.map(_row).toList());
   }
 
   /// This table as JSON.
   Map<String, Object?> toJson() => {
     'table': table,
     'columns': columns,
-    'rows': [
-      for (final row in rows) [for (final value in row) _encode(value)],
-    ],
+    'rows': rows.map((row) => row.map(_encode).toList()).toList(),
   };
 
   static String _text(Object? value) => switch (value) {
@@ -85,7 +79,7 @@ final class TableExport {
   };
 
   static List<Object?> _row(Object? value) => switch (value) {
-    final List<Object?> row => [for (final item in row) _decode(item)],
+    final List<Object?> row => row.map(_decode).toList(),
     _ => throw const FormatException('A row is not a list.'),
   };
 

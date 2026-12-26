@@ -88,7 +88,7 @@ void main() {
     final rows = notes.notes.all.insert(drafts).orThrow();
 
     // Assert
-    expect([for (final row in rows) row.text], ['a', 'b']);
+    expect(rows.map((row) => row.text).toList(), ['a', 'b']);
     expect(notes.notes.all.count(), 2);
     expect(notes.notes.all.insert(const []).orThrow(), isEmpty);
   });
@@ -121,7 +121,7 @@ void main() {
     // Assert
     expect(inserted.text, 'a');
     expect(replaced.text, 'b');
-    expect([for (final row in all) row.text], ['c', 'd']);
+    expect(all.map((row) => row.text).toList(), ['c', 'd']);
     expect(notes.notes.all.count(), 2);
   });
 
@@ -141,7 +141,7 @@ void main() {
 
     // Assert
     expect([one, each, where], [1, 1, 1]);
-    expect([for (final row in notes.notes.all.get()) row.text], ['c']);
+    expect(notes.notes.all.get().map((row) => row.text).toList(), ['c']);
   });
 
   test('a filtered update sets values and adds to nothing else', () {
@@ -173,7 +173,7 @@ void main() {
 
     // Assert
     expect(count, 2);
-    expect([for (final row in notes.notes.where((o) => o.priority.eq(Priority.low)).get()) row.text], ['b', 'c']);
+    expect(notes.notes.where((o) => o.priority.eq(Priority.low)).get().map((row) => row.text).toList(), ['b', 'c']);
   });
 
   test('an update that sets nothing is refused', () {

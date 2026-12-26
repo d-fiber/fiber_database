@@ -160,7 +160,7 @@ void main() {
       ]).orThrow();
 
       // Act
-      final deleted = stress.measures.keys([for (final row in rows.skip(1)) row.id]).delete();
+      final deleted = stress.measures.keys(rows.skip(1).map((row) => row.id).toList()).delete();
 
       // Assert
       expect(deleted.orThrow(), 39999);
@@ -293,7 +293,7 @@ void main() {
       ];
 
       // Act
-      final rows = [for (final date in dates) insert(MeasureDraft(at: date))];
+      final rows = dates.map((date) => insert(MeasureDraft(at: date))).toList();
 
       // Assert
       for (var index = 0; index < dates.length; index++) {

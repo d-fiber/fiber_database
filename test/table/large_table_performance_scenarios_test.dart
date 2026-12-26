@@ -113,7 +113,7 @@ void main() {
       // Assert
       expect(indexed, hasLength(60000));
       expect(plain, hasLength(60000));
-      expect([for (final row in indexed) row.id], [for (final row in plain) row.id]);
+      expect(indexed.map((row) => row.id).toList(), plain.map((row) => row.id).toList());
       expect(withIndex, lessThan(3000));
       expect(withoutIndex, lessThan(3000));
     });
@@ -250,9 +250,10 @@ void main() {
     addTearDown(fixture.dispose);
     final classes = [for (var index = 0; index < 50; index++) 'Table$index'];
     final models = modelFile(
-      [
-        for (final name in classes)
-          '''
+      classes
+          .map(
+            (name) =>
+                '''
 @Table()
 final class $name {
   const $name({required this.id, ${[for (var column = 0; column < 29; column++) 'this.c$column'].join(', ')}});
@@ -260,11 +261,13 @@ final class $name {
   final int id;
 
 ${[
-            for (var column = 0; column < 29; column++) '  final ${['int', 'String', 'double', 'DateTime', 'bool'][column % 5]}? c$column;',
-          ].join('\n')}
+                  for (var column = 0; column < 29; column++) '  final ${['int', 'String', 'double', 'DateTime', 'bool'][column % 5]}? c$column;',
+                ].join('\n')}
 }
 ''',
-      ].join('\n'),
+          )
+          .toList()
+          .join('\n'),
     );
     final files = {'models.dart': models};
     final stopwatch = Stopwatch()..start();

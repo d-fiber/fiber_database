@@ -132,26 +132,26 @@ void main() {
           .toList();
       final left = db.novels
           .leftJoin(other: db.memos, on: (n, m) => m.text.eqColumn(n.title))
-          .order(column: (n, m) => n.title)
+          .order(column: (n, _) => n.title)
           .get()
           .map((row) => row.second?.text)
           .toList();
       final third = db.writers
           .join(other: db.novels, on: (w, n) => n.writer.id.eqColumn(w.id))
-          .join(other: db.memos, on: (w, n, m) => m.text.eqColumn(n.title))
+          .join(other: db.memos, on: (_, n, m) => m.text.eqColumn(n.title))
           .get()
           .map((row) => row.third.text)
           .toList();
       final thirdLeft = db.writers
           .join(other: db.novels, on: (w, n) => n.writer.id.eqColumn(w.id))
-          .leftJoin(other: db.memos, on: (w, n, m) => m.text.eqColumn(n.title))
-          .order(column: (w, n, m) => n.title)
+          .leftJoin(other: db.memos, on: (_, n, m) => m.text.eqColumn(n.title))
+          .order(column: (_, n, _) => n.title)
           .get()
           .map((row) => row.third?.text)
           .toList();
       final counted = db.novels
           .leftJoin(other: db.memos, on: (n, m) => m.text.eqColumn(n.title))
-          .order(column: (n, m) => n.title)
+          .order(column: (n, _) => n.title)
           .countPerFirst()
           .map((row) => row.count)
           .toList();

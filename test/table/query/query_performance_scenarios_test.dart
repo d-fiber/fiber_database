@@ -117,9 +117,7 @@ void main() {
     final byTitle = db.novels.unique((o) => [o.writer.id, o.title]);
 
     // Act
-    final elapsed = millis(() {
-      db.transaction(() => drafts.forEach(byTitle.save));
-    });
+    final elapsed = millis(() => db.transaction(() => drafts.forEach(byTitle.save)));
 
     // Assert
     expect(db.novels.all.count(), 10500);

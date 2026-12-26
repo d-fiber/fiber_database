@@ -98,7 +98,7 @@ final class ModelSpec {
 
   /// The fields of the primary key, in order.
   List<FieldSpec> get keyFields =>
-      isKeyComposite ? [for (final name in primaryKey) fields.firstWhere((f) => f.name == name)] : [key];
+      isKeyComposite ? primaryKey.map((name) => fields.firstWhere((f) => f.name == name)).toList() : [key];
 
   /// Who gives the key of each new row.
   KeyGeneration get keyGeneration => isKeyComposite ? KeyGeneration.app : key.generation;

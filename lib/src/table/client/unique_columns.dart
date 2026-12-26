@@ -125,7 +125,10 @@ final class UniqueColumns<
     for (var index = 0; index < groups.length; index++) {
       if (_covers(group: groups[index], fields: fields)) return index;
     }
-    throw DatabaseNotUniqueError(table: _session.shape.name, columns: [for (final field in fields) field.column.name]);
+    throw DatabaseNotUniqueError(
+      table: _session.shape.name,
+      columns: fields.map((field) => field.column.name).toList(),
+    );
   }
 
   static bool _covers({required List<String> group, required List<TableField<Object>> fields}) {

@@ -130,15 +130,15 @@ final class AggregateQuery<K, V> {
         ..write(' LIMIT ')
         ..writeParameter(limit);
     }
-    return [
-      for (final row in _session.readRows(statement))
-        Group(key: _key.decode(RowValues([row[0]])), value: _decode(row[1])),
-    ];
+    return _session
+        .readRows(statement)
+        .map((row) => Group(key: _key.decode(RowValues([row[0]])), value: _decode(row[1])))
+        .toList();
   }
 
   /// The groups now, then again after each write of the table, as
   /// `Query.stream` does.
-  Stream<List<Group<K, V>>> stream({bool isDistinct = true}) => _session.follow(get, isDistinct: isDistinct);
+  Stream<List<Group<K, V>>> stream({bool isDistinct = true}) => _session.follow(read: get, isDistinct: isDistinct);
 }
 
 /// The order of the groups: by key or by aggregate.

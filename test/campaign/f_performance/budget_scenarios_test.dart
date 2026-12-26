@@ -164,7 +164,7 @@ void main() {
 
     test('a thousand finds of a book with its tags take under 1 s', () {
       // Arrange
-      final ids = [for (final book in db.books.all.insert(drafts(1000)).orThrow()) book.id];
+      final ids = db.books.all.insert(drafts(1000)).orThrow().map((book) => book.id).toList();
 
       // Act
       final found = <Book>[];

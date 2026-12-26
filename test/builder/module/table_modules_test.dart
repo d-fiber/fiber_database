@@ -107,16 +107,16 @@ void main() {
 
       // Assert
       expect(modules.isSplit, isTrue);
-      expect([for (final module in modules.modules) module.name], ['jobs', 'preferences']);
-      expect([for (final module in modules.modules) module.folder], ['lib/src/jobs/', 'lib/src/preferences/']);
-      expect(
-        [for (final module in modules.modules) module.tablesFile],
-        ['gen/database/jobs.tables.g.dart', 'gen/database/preferences.tables.g.dart'],
-      );
-      expect(
-        [for (final module in modules.modules) module.historyFile],
-        ['lib/gen/database/jobs.schema.g.dart', 'lib/gen/database/preferences.schema.g.dart'],
-      );
+      expect(modules.modules.map((module) => module.name).toList(), ['jobs', 'preferences']);
+      expect(modules.modules.map((module) => module.folder).toList(), ['lib/src/jobs/', 'lib/src/preferences/']);
+      expect(modules.modules.map((module) => module.tablesFile).toList(), [
+        'gen/database/jobs.tables.g.dart',
+        'gen/database/preferences.tables.g.dart',
+      ]);
+      expect(modules.modules.map((module) => module.historyFile).toList(), [
+        'lib/gen/database/jobs.schema.g.dart',
+        'lib/gen/database/preferences.schema.g.dart',
+      ]);
     });
 
     test('builds one generated library per module', () {
@@ -223,7 +223,7 @@ void main() {
       ];
 
       // Act
-      final formers = [for (final module in modules) module.formerHistories(paths)];
+      final formers = modules.map((module) => module.formerHistories(paths)).toList();
 
       // Assert
       expect(formers, [

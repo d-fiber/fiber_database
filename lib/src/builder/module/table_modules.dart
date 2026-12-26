@@ -134,7 +134,7 @@ final class TableModule {
         'still in $former, while fiber_database now keeps it in '
         '$historyFile. $risk Move the files before the build, with git so '
         'that they keep their history, from the folder of the package:\n'
-        '${[for (final command in commands) '  $command'].join('\n')}\n'
+        '${commands.map((command) => '  $command').toList().join('\n')}\n'
         'then import package:$package/$tablesFile in place of '
         'package:$package/${formerTables.substring('lib/'.length)}.';
   }
@@ -193,9 +193,7 @@ final class TableModules {
         'the name of the module, such as module: notes.',
       );
     }
-    if (split == null) {
-      return TableModules._(modules: [TableModule.whole(name: module as String?)], isSplit: false);
-    }
+    if (split == null) return TableModules._(modules: [TableModule.whole(name: module as String?)], isSplit: false);
     if (module != null) {
       throw ArgumentError(
         'The options module and modules of fiber_database:tables are both '
@@ -257,7 +255,7 @@ final class TableModules {
   /// Why the build stops when the library at [path], relative to the
   /// package, declares tables outside the folder of every module.
   String strayRefusal(String path) {
-    final folders = [for (final module in modules) '${module.name}: ${module.folder}'];
+    final folders = modules.map((module) => '${module.name}: ${module.folder}').toList();
     return '$path declares a @Table, a @DatabaseView, a @SqlQuery, a '
         '@MigrationStep or a @Seed outside the folder of every module of '
         'the option modules of fiber_database:tables (${folders.join(', ')}). '

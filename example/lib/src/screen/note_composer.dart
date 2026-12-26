@@ -32,11 +32,8 @@ import 'package:material_ui/material_ui.dart';
 
 final class NoteComposer extends StatelessWidget {
   final TextEditingController controller;
-
   final Priority priority;
-
   final ValueChanged<Priority> onPriorityChanged;
-
   final VoidCallback onAdd;
 
   const NoteComposer({

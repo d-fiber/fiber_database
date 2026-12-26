@@ -33,7 +33,6 @@ import 'package:fiber_database/fiber_database.dart';
 @Table(name: 'topics', onDelete: OnChange.restrict)
 final class Topic {
   final int id;
-
   @Unique()
   final String name;
 

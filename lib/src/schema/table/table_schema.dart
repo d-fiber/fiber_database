@@ -126,13 +126,13 @@ final class TableSchema {
   List<String> get createStatements => [
     createSql,
     for (final index in indexes) index.createSql,
-    ...searchCreateStatements(isRebuilding: false),
+    ...searchCreateStatements(false),
   ];
 
   /// The statements that create the full-text search of this table and the
   /// triggers that keep it in step with the rows, empty for a table without
   /// one; with [isRebuilding], the rows already stored are indexed too.
-  List<String> searchCreateStatements({required bool isRebuilding}) {
+  List<String> searchCreateStatements(bool isRebuilding) {
     if (searchColumns.isEmpty) return const [];
     final search = sqlIdentifier.quote(searchTable);
     final table = sqlIdentifier.quote(name);
@@ -206,7 +206,7 @@ final class TableSchema {
       'DROP TABLE $quoted',
       'ALTER TABLE $quotedCopy RENAME TO $quoted',
       for (final index in indexes) index.createSql,
-      ...searchCreateStatements(isRebuilding: true),
+      ...searchCreateStatements(true),
     ];
   }
 

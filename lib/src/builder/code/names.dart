@@ -45,9 +45,7 @@ String upperFirst(String name) => name.isEmpty ? name : '${name[0].toUpperCase()
 /// `categories`, `box` gives `boxes`.
 String pluralOf(String name) {
   final lower = name.toLowerCase();
-  if (RegExp(r'[^aeiou]y$').hasMatch(lower)) {
-    return '${name.substring(0, name.length - 1)}ies';
-  }
+  if (RegExp(r'[^aeiou]y$').hasMatch(lower)) return '${name.substring(0, name.length - 1)}ies';
   if (RegExp(r'(s|x|z|ch|sh)$').hasMatch(lower)) return '${name}es';
   return '${name}s';
 }

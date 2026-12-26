@@ -64,11 +64,11 @@ final class SelectQuery<V> {
 
   /// The values now, then again after each write of the table, as
   /// `Query.stream` does.
-  Stream<List<V>> stream({bool isDistinct = true}) => _session.follow(get, isDistinct: isDistinct);
+  Stream<List<V>> stream({bool isDistinct = true}) => _session.follow(read: get, isDistinct: isDistinct);
 
   List<V> _rows(int? limit) {
     final statement = SqlStatement();
     _write(statement, limit);
-    return [for (final row in _session.readRows(statement)) _read(row)];
+    return _session.readRows(statement).map(_read).toList();
   }
 }

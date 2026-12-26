@@ -35,8 +35,6 @@ final Checkers checkers = Checkers._();
 /// The annotations of `database` the builder reads, found by name so
 /// that the builder does not load the package it reads.
 final class Checkers {
-  Checkers._();
-
   /// `@Table`.
   final TypeChecker table = _named('Table');
 
@@ -114,6 +112,8 @@ final class Checkers {
     rule,
     searchable,
   ];
+
+  Checkers._();
 
   static TypeChecker _named(String name) => TypeChecker.typeNamedLiterally(name, inPackage: 'fiber_database');
 }

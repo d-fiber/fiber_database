@@ -57,7 +57,7 @@ void main() {
 
   tearDown(() => leases.release());
 
-  List<String> texts(List<Note> rows) => [for (final row in rows) row.text];
+  List<String> texts(List<Note> rows) => rows.map((row) => row.text).toList();
 
   group('comparisons', () {
     test('eq and neq', () {

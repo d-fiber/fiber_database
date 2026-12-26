@@ -72,7 +72,7 @@ final class QueriesSection extends TablesSection {
       QueryAnswer.stream => 'Stream<List<$row>>',
     };
     final types = {for (final parameter in method.parameters) parameter.name: parameter.type};
-    final arguments = [for (final name in method.order) types[name]!.writeCode(name)];
+    final arguments = method.order.map((name) => types[name]!.writeCode(name)).toList();
     final read = StringBuffer()
       ..writeln(
         '    final rows = db.RawRows.select(owner: _tables, sql: ${dartString(method.sql)}, '

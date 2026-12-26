@@ -56,7 +56,7 @@ void main() {
 
       // Assert
       expect(labels.every((label) => uuid.hasMatch(label.id)), isTrue);
-      expect({for (final label in labels) label.id}, hasLength(200));
+      expect(labels.map((label) => label.id).toSet(), hasLength(200));
       expect(db.labels.key(labels.first.id).get()?.name, 'l0');
     });
 
@@ -143,9 +143,9 @@ void main() {
       ]).orThrow();
 
       // Act
-      final deleted = db.novelLabels.keys([
-        for (final link in links) NovelLabelKey(novel: link.novel.id, label: link.label.id),
-      ]).delete();
+      final deleted = db.novelLabels
+          .keys(links.map((link) => NovelLabelKey(novel: link.novel.id, label: link.label.id)).toList())
+          .delete();
 
       // Assert
       expect(deleted.orThrow(), 1000);

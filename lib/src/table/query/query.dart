@@ -197,7 +197,7 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
   /// The values the database returns are compared, so the models need no
   /// `==` for it. Pass `isDistinct: false` to get the rows after every write.
   @override
-  Stream<List<T>> stream({bool isDistinct = true}) => _session.follow(get, isDistinct: isDistinct);
+  Stream<List<T>> stream({bool isDistinct = true}) => _session.follow(read: get, isDistinct: isDistinct);
 
   /// Deletes every row of this query, and returns how many.
   ///
@@ -677,7 +677,7 @@ base mixin _Pages<T extends Object, W extends Where<W>, U extends Updates<U>, Q 
     final rows = _session.read(
       statement: statement,
       skipped: _state.skipped,
-      raw: (raw) => ids.addAll([for (final row in raw) row[width]! as int]),
+      raw: (raw) => ids.addAll(raw.map((row) => row[width]! as int).toList()),
     );
     final isMoreAvailable = rows.length > request.size;
     final items = isMoreAvailable ? rows.sublist(0, request.size) : rows;

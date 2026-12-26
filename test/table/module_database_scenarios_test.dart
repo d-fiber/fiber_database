@@ -131,7 +131,7 @@ void main() {
 
     // Assert
     await expectLater(openFailed, throwsA(isA<DatabaseMigrationError>()));
-    expect([for (final row in stress.measures.all.get()) row.label], ['kept']);
+    expect(stress.measures.all.get().map((row) => row.label).toList(), ['kept']);
     expect(Database.versionOf(ModuleName('failed')), 0);
   });
 

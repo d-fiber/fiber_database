@@ -148,7 +148,7 @@ final class ViewQuery<T extends Object, W extends Where<W>> {
   List<T> _rows(int? limit) {
     final statement = SqlStatement();
     _write(statement: statement, limit: limit, isWritingColumns: true);
-    return [for (final row in _select(statement)) _shape.read(RowValues(row), 0, Loaded.none)];
+    return _select(statement).map((row) => _shape.read(RowValues(row), 0, Loaded.none)).toList();
   }
 
   List<List<Object?>> _select(SqlStatement statement) =>

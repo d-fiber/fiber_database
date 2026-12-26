@@ -150,7 +150,7 @@ void main() {
     final elapsed = timed(() {
       pairs = db.books
           .join(other: db.authors, on: (first, second) => first.author.id.eqColumn(second.id))
-          .where((first, second) => second.address.city.eq('City 3'))
+          .where((_, second) => second.address.city.eq('City 3'))
           .count();
       counted = db.authors
           .leftJoin(other: db.books, on: (first, second) => second.author.id.eqColumn(first.id))
@@ -158,7 +158,7 @@ void main() {
           .length;
       page = db.books
           .join(other: db.books, on: (first, second) => first.isbn.eqColumn(second.isbn))
-          .order(column: (first, second) => first.title)
+          .order(column: (first, _) => first.title)
           .limit(500)
           .get()
           .length;

@@ -147,8 +147,8 @@ final class TableClient<T extends Object, K extends Object, W extends Where<W>, 
     keys.isEmpty
         ? const MatchesNothing()
         : KeyMembership(
-            columns: [for (final column in shape.keyColumnNames) ColumnRef(alias: TableSession.alias, name: column)],
-            keys: [for (final key in keys) shape.encodeKey(key)],
+            columns: shape.keyColumnNames.map((column) => ColumnRef(alias: TableSession.alias, name: column)).toList(),
+            keys: keys.map((key) => shape.encodeKey(key)).toList(),
           ),
   );
 

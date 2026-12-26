@@ -33,12 +33,9 @@ import 'package:fiber_database/fiber_database.dart';
 @Table(name: 'pings', expiresAfter: Duration(hours: 1))
 final class Ping {
   final int id;
-
   @Unique()
   final String token;
-
   final int hits;
-
   @CreatedAt()
   final DateTime createdAt;
 

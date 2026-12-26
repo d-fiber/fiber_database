@@ -245,13 +245,13 @@ void main() {
       '  index notes_tags_label_unique unique=1 on label',
     ]);
     expect(
-      [
-        for (final row in database.select(
-          "SELECT type, name FROM sqlite_master WHERE type IN ('trigger', "
-          "'view') ORDER BY name",
-        ))
-          '${row['type']} ${row['name']}',
-      ],
+      database
+          .select(
+            "SELECT type, name FROM sqlite_master WHERE type IN ('trigger', "
+            "'view') ORDER BY name",
+          )
+          .map((row) => '${row['type']} ${row['name']}')
+          .toList(),
       ['trigger notes_notes_search_delete', 'trigger notes_notes_search_insert', 'trigger notes_notes_search_update'],
     );
     expect(schemaOfLastVersion(outcome.history!), schemaOf(database: database));
@@ -303,14 +303,14 @@ void main() {
   test('fields declared in another order record no version, and keep the '
       'columns of the history in their order', () async {
     // Arrange
-    String model({required bool isSameWhenSwapped}) => simpleModel(
+    String model(bool isSameWhenSwapped) => simpleModel(
       className: 'Note',
       fields: isSameWhenSwapped ? ['final int? b;', 'final String a;'] : ['final String a;', 'final int? b;'],
     );
-    await fixture.build(scenario: 'fields_moved', files: {'note.dart': model(isSameWhenSwapped: false)});
+    await fixture.build(scenario: 'fields_moved', files: {'note.dart': model(false)});
 
     // Act
-    final outcome = await fixture.build(scenario: 'fields_moved', files: {'note.dart': model(isSameWhenSwapped: true)});
+    final outcome = await fixture.build(scenario: 'fields_moved', files: {'note.dart': model(true)});
 
     // Assert
     expect(outcome.error, isNull, reason: '$outcome');

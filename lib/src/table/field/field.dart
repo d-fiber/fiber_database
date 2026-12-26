@@ -94,7 +94,7 @@ base class Field<W extends Object, V> extends TableField<W> {
   /// The rows whose value is one of [values]; an empty list matches
   /// nothing, and a null in it matches the rows that hold null.
   W isIn(Iterable<V> values) {
-    final encoded = [for (final value in values) _stored(value)];
+    final encoded = values.map(_stored).toList();
     final present = encoded.whereType<Object>().toList(growable: false);
     final membership = present.isEmpty ? const MatchesNothing() : Membership(column: column, values: present);
     return _add(

@@ -41,14 +41,10 @@ import 'account.dart';
 final class Badge {
   @PrimaryKey.ulid()
   final String id;
-
   final Account account;
-
   final String label;
-
   @Default.now()
   final DateTime awardedAt;
-
   @Default.value(1)
   final int weight;
 

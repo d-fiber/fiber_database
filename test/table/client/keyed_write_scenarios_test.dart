@@ -246,7 +246,7 @@ void main() {
 
       // Assert
       expect(changed, 2);
-      expect([for (final row in stress.counters.order(column: (c) => c.day).get()) row.hits], [0, 0, 1, 1]);
+      expect(stress.counters.order(column: (c) => c.day).get().map((row) => row.hits).toList(), [0, 0, 1, 1]);
     });
 
     test('refuses a page, which follows the row ids', () {

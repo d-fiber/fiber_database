@@ -81,40 +81,42 @@ ModuleHistory readHistory({required LibraryElement library, required String sour
 
 ModuleHistory _history(DartObject value) => ModuleHistory(
   module: _string(value: value, name: 'module'),
-  versions: [for (final version in _list(value: value, name: 'versions')) _version(version)],
+  versions: _list(value: value, name: 'versions').map(_version).toList(),
 );
 
 SchemaVersion _version(DartObject value) => SchemaVersion(
   version: _int(value: value, name: 'version'),
   step: _step(_field(value: value, name: 'step')),
-  tables: [for (final table in _list(value: value, name: 'tables')) _table(table)],
-  views: [
-    for (final view in _list(value: value, name: 'views'))
-      ViewSchema(
-        name: _string(value: view, name: 'name'),
-        query: _string(value: view, name: 'query'),
-      ),
-  ],
-  seeds: [for (final seed in _list(value: value, name: 'seeds')) _text(seed)],
+  tables: _list(value: value, name: 'tables').map(_table).toList(),
+  views: _list(value: value, name: 'views')
+      .map(
+        (view) => ViewSchema(
+          name: _string(value: view, name: 'name'),
+          query: _string(value: view, name: 'query'),
+        ),
+      )
+      .toList(),
+  seeds: _list(value: value, name: 'seeds').map(_text).toList(),
 );
 
 SchemaStep _step(DartObject value) => switch (value.type?.element?.name) {
-  'SqlSchemaStep' => SqlSchemaStep([for (final statement in _list(value: value, name: 'statements')) _text(statement)]),
+  'SqlSchemaStep' => SqlSchemaStep(_list(value: value, name: 'statements').map(_text).toList()),
   'CodeSchemaStep' => CodeSchemaStep(_string(value: value, name: 'method')),
   final other => throw FormatException('$other is not a step.'),
 };
 
 TableSchema _table(DartObject value) => TableSchema(
   name: _string(value: value, name: 'name'),
-  columns: [for (final column in _list(value: value, name: 'columns')) _column(column)],
-  indexGroups: [
-    for (final group in _list(value: value, name: 'indexGroups'))
-      IndexGroup(
-        columns: [for (final column in _list(value: group, name: 'columns')) _text(column)],
-        isUnique: _bool(value: group, name: 'isUnique'),
-      ),
-  ],
-  searchColumns: [for (final column in _list(value: value, name: 'searchColumns')) _text(column)],
+  columns: _list(value: value, name: 'columns').map(_column).toList(),
+  indexGroups: _list(value: value, name: 'indexGroups')
+      .map(
+        (group) => IndexGroup(
+          columns: _list(value: group, name: 'columns').map(_text).toList(),
+          isUnique: _bool(value: group, name: 'isUnique'),
+        ),
+      )
+      .toList(),
+  searchColumns: _list(value: value, name: 'searchColumns').map(_text).toList(),
   isWithoutRowId: _bool(value: value, name: 'isWithoutRowId'),
   isUniqueAmongLive: _bool(value: value, name: 'isUniqueAmongLive'),
 );

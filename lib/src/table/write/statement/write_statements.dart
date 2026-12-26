@@ -191,16 +191,14 @@ final class WriteStatements<
   /// Writes the assignment of [column] that takes the value of the insert
   /// over a row that has [expired], and keeps the value stored otherwise:
   /// an upsert over an expired row writes it as new.
-  void _writeRevived({required SqlStatement statement, required String column, required String expired}) {
-    statement
-      ..write(', ')
-      ..writeIdentifier(column)
-      ..write(' = CASE WHEN $expired THEN excluded.')
-      ..writeIdentifier(column)
-      ..write(' ELSE ')
-      ..writeIdentifier(column)
-      ..write(' END');
-  }
+  void _writeRevived({required SqlStatement statement, required String column, required String expired}) => statement
+    ..write(', ')
+    ..writeIdentifier(column)
+    ..write(' = CASE WHEN $expired THEN excluded.')
+    ..writeIdentifier(column)
+    ..write(' ELSE ')
+    ..writeIdentifier(column)
+    ..write(' END');
 
   /// Writes, on a table with soft delete, the scope of the conflict target
   /// of an upsert: its unique values hold among the rows out of the trash,

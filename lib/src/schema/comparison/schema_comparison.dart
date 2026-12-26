@@ -264,16 +264,14 @@ final class SchemaComparison {
   }
 
   static List<SchemaDifference> _searchDifferences({required TableSchema old, required TableSchema table}) {
-    if (const ListEquality<String>().equals(old.searchColumns, table.searchColumns)) {
-      return const [];
-    }
+    if (const ListEquality<String>().equals(old.searchColumns, table.searchColumns)) return const [];
     return [
       SchemaDifference(
         what: table.searchColumns.isEmpty
             ? 'the search of ${table.name} is removed'
             : 'the search of ${table.name} reads '
                   '${table.searchColumns.join(', ')}',
-        statements: [...old.searchDropStatements, ...table.searchCreateStatements(isRebuilding: true)],
+        statements: [...old.searchDropStatements, ...table.searchCreateStatements(true)],
       ),
     ];
   }

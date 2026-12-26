@@ -47,9 +47,7 @@ ModuleExport changed({required ModuleExport export, required String table, requi
             TableExport(
               table: each.table,
               columns: each.columns,
-              rows: [
-                for (final row in each.rows) [...row]..[each.columns.indexOf(column)] = value,
-              ],
+              rows: each.rows.map((row) => [...row]..[each.columns.indexOf(column)] = value).toList(),
             )
           else
             each,
@@ -81,7 +79,7 @@ void main() {
       result,
       isA<TransferRejected>().having((rejected) => rejected.problem, 'problem', TransferProblem.constraint),
     );
-    expect([for (final novel in db.novels.all.get()) novel.title], ['Les Misérables']);
+    expect(db.novels.all.get().map((novel) => novel.title).toList(), ['Les Misérables']);
   });
 
   test('an import of an enum name the enum does not have is refused, and the rows stay as they were', () async {
@@ -98,7 +96,7 @@ void main() {
       result,
       isA<TransferRejected>().having((rejected) => rejected.problem, 'problem', TransferProblem.constraint),
     );
-    expect([for (final note in notes.notes.all.get()) note.text], ['Buy milk']);
+    expect(notes.notes.all.get().map((note) => note.text).toList(), ['Buy milk']);
   });
 
   test('an export imported again keeps every row', () async {

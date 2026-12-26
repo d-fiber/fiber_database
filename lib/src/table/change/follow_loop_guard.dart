@@ -42,12 +42,12 @@ final FollowLoopGuard followLoopGuard = FollowLoopGuard._();
 /// A release build does not use it.
 @internal
 final class FollowLoopGuard {
-  FollowLoopGuard._();
-
   /// How many values in a row may each lead to a write to the tables of
   /// their stream before the guard stops the loop.
   static const int limit = 100;
   _Delivery? _current;
+
+  FollowLoopGuard._();
 
   /// [stream], whose listener is called synchronously, counting the writes
   /// it makes to [tables].

@@ -65,7 +65,7 @@ final class TableColumns {
   /// soft delete, its indexes of several columns and its search. The unique
   /// indexes of a table with soft delete leave the trash out.
   TableSchema tableOf(ModelSpec model) {
-    final columns = [for (final column in of(model)) _withoutCoveredIndex(column: column.schema, model: model)];
+    final columns = of(model).map((column) => _withoutCoveredIndex(column: column.schema, model: model)).toList();
     final isUniqueUsed = columns.any((column) => column.isUnique) || model.groups.any((group) => group.isUnique);
     return TableSchema(
       name: model.tableIn(package.module),
@@ -74,14 +74,15 @@ final class TableColumns {
         if (model.isSoftDelete)
           const ColumnSchema(name: ModelSpec.deletedColumn, kind: ValueKind.dateTime, isRequired: false),
       ],
-      indexGroups: [
-        for (final group in model.groups)
-          IndexGroup(
-            columns: [for (final name in group.fields) columnOf(model: model, name: name)],
-            isUnique: group.isUnique,
-          ),
-      ],
-      searchColumns: [for (final field in model.searchFields) field.column],
+      indexGroups: model.groups
+          .map(
+            (group) => IndexGroup(
+              columns: group.fields.map((name) => columnOf(model: model, name: name)).toList(),
+              isUnique: group.isUnique,
+            ),
+          )
+          .toList(),
+      searchColumns: model.searchFields.map((field) => field.column).toList(),
       isWithoutRowId: model.isWithoutRowId,
       isUniqueAmongLive: model.isSoftDelete && isUniqueUsed,
     );

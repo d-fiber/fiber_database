@@ -47,8 +47,7 @@ base mixin RowDeletes<T extends Object, K extends Object, W extends Where<W>, U 
   /// Deletes the rows whose keys are [keys], and returns how many; a key
   /// that names no row is passed over. On a table with soft delete, the
   /// rows are kept aside rather than deleted.
-  WriteResult<int> delete(List<K> keys) =>
-      shape.isSoftDelete ? _setDeleted(keys: keys, isDeleted: true) : _deleteForGood(keys);
+  WriteResult<int> delete(List<K> keys) => shape.isSoftDelete ? _setDeleted(keys: keys, isDeleted: true) : _erase(keys);
 
   /// Brings back the rows whose keys are [keys], which a soft delete kept
   /// aside, and returns how many came back: none on a table without soft
@@ -58,9 +57,9 @@ base mixin RowDeletes<T extends Object, K extends Object, W extends Where<W>, U 
 
   /// Deletes for good the rows whose keys are [keys], deleted by a soft
   /// delete or not, and returns how many.
-  WriteResult<int> purge(List<K> keys) => _deleteForGood(keys);
+  WriteResult<int> purge(List<K> keys) => _erase(keys);
 
-  WriteResult<int> _deleteForGood(List<K> keys) {
+  WriteResult<int> _erase(List<K> keys) {
     if (keys.isEmpty) return const Written(0);
     session.maintain();
     if (keys.length == 1) {
@@ -139,17 +138,15 @@ base mixin RowDeletes<T extends Object, K extends Object, W extends Where<W>, U 
   }
 
   Condition _keysIn(List<K> keys) => KeyMembership(
-    columns: [for (final column in shape.keyColumnNames) ColumnRef(alias: TableSession.alias, name: column)],
-    keys: [for (final key in keys) shape.encodeKey(key)],
+    columns: shape.keyColumnNames.map((column) => ColumnRef(alias: TableSession.alias, name: column)).toList(),
+    keys: keys.map((key) => shape.encodeKey(key)).toList(),
   );
 
   /// Runs [write] on [keys] in chunks small enough for one statement, all
   /// of them or none.
   int _chunked({required List<K> keys, required int Function(List<K> chunk) write}) {
     const size = 500;
-    if (shape.keyColumnNames.length == 1 || keys.length <= size) {
-      return write(keys);
-    }
+    if (shape.keyColumnNames.length == 1 || keys.length <= size) return write(keys);
     return session.owner.transaction(() {
       var count = 0;
       for (var start = 0; start < keys.length; start += size) {

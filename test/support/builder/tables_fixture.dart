@@ -161,7 +161,7 @@ final class TablesFixture {
           ])
             ...await compileErrorsOf(context: _context, path: path),
         ],
-        recorded: [for (final version in built.added) 'v${version.version}'],
+        recorded: built.added.map((version) => 'v${version.version}').toList(),
         history: built.history,
       );
     } on InvalidGenerationSourceError catch (error) {

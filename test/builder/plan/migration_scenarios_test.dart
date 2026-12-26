@@ -47,17 +47,16 @@ SchemaVersion _version(int version) => databaseHistory.versions[version - 1];
 TestModule _notesAt(int version) =>
     TestModule(name: 'notes', migrations: NotesTables.module.migrations.sublist(0, version));
 
-List<String> _columnsOf({required CommonDatabase database, required String table}) => [
-  for (final row in database.select('PRAGMA table_info($table)')) row['name']! as String,
-];
+List<String> _columnsOf({required CommonDatabase database, required String table}) =>
+    database.select('PRAGMA table_info($table)').map((row) => row['name']! as String).toList();
 
-List<String> _indexesOf(CommonDatabase database) => [
-  for (final row in database.select(
-    "SELECT name FROM sqlite_master WHERE type = 'index' AND "
-    "name LIKE 'notes_%' ORDER BY name",
-  ))
-    row['name']! as String,
-];
+List<String> _indexesOf(CommonDatabase database) => database
+    .select(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND "
+      "name LIKE 'notes_%' ORDER BY name",
+    )
+    .map((row) => row['name']! as String)
+    .toList();
 
 void main() {
   late LeaseTracker leases;
@@ -104,9 +103,9 @@ void main() {
     // Assert
     expect(Database.versionOf(ModuleName('notes')), 4);
     final rows = notes.notes.order(column: (o) => o.id).get();
-    expect([for (final row in rows) row.text], ['a', 'b']);
-    expect([for (final row in rows) row.folderId], [1, null]);
-    expect([for (final row in rows) row.priority], [Priority.normal, Priority.normal]);
+    expect(rows.map((row) => row.text).toList(), ['a', 'b']);
+    expect(rows.map((row) => row.folderId).toList(), [1, null]);
+    expect(rows.map((row) => row.priority).toList(), [Priority.normal, Priority.normal]);
     expect(rows.first.pinnedAt, isNull);
     expect(notes.folders.all.one()!.name, 'home');
   });
@@ -121,9 +120,10 @@ void main() {
     // Assert
     final last = _version(4);
     for (final table in last.tables) {
-      expect(_columnsOf(database: notes.database, table: table.name), [
-        for (final column in table.columns) column.name,
-      ]);
+      expect(
+        _columnsOf(database: notes.database, table: table.name),
+        table.columns.map((column) => column.name).toList(),
+      );
     }
     expect(
       _indexesOf(notes.database),
@@ -166,7 +166,7 @@ void main() {
     // Assert
     final read = notes.notes.key(kept.id).get();
     expect(read?.label?.name, 'home');
-    expect([for (final label in read?.labels ?? <Label>[]) label.name], ['work', 'home']);
+    expect((read?.labels ?? <Label>[]).map((label) => label.name).toList(), ['work', 'home']);
   });
 
   test('dispose gives the lease back, after which the tables throw', () async {

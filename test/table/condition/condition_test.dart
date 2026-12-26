@@ -120,9 +120,7 @@ void main() {
     );
 
     // Act
-    final statements = [
-      for (final condition in [start, end, anywhere, ignoring]) _written(condition),
-    ];
+    final statements = [start, end, anywhere, ignoring].map(_written).toList();
 
     // Assert
     expect(statements[0].text, 'substr(CAST("t0"."text" AS BLOB), 1, ?) = ?');

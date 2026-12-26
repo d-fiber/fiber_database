@@ -209,7 +209,7 @@ final class Membership extends Condition {
     if (values.every((value) => value is Uint8List)) {
       statement
         ..write('SELECT unhex(value) FROM json_each(')
-        ..writeParameter(jsonEncode([for (final value in values) _hex(value as Uint8List)]))
+        ..writeParameter(jsonEncode(values.map((value) => _hex(value as Uint8List)).toList()))
         ..write(')');
       return true;
     }
@@ -257,12 +257,12 @@ final class KeyMembership extends Condition {
   const KeyMembership({required this.columns, required this.keys});
 
   @override
-  Set<String> get aliases => {for (final column in columns) column.alias};
+  Set<String> get aliases => columns.map((column) => column.alias).toSet();
 
   @override
   void writeTo(SqlStatement statement) {
     if (columns.length == 1) {
-      Membership(column: columns.single, values: [for (final key in keys) key.single]).writeTo(statement);
+      Membership(column: columns.single, values: keys.map((key) => key.single).toList()).writeTo(statement);
       return;
     }
     statement.write('(');
@@ -452,7 +452,6 @@ final class MatchesNothing extends Condition {
 final class Deferred extends Condition {
   /// Builds the condition, the same text each time.
   final Condition Function() build;
-
   @override
   final Set<String> aliases;
 

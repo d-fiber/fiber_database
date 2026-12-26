@@ -83,7 +83,7 @@ void main() {
     final before = ProcessInfo.currentRss;
     final kept = [for (var run = 0; run < 20; run++) db.books.all.get()];
     final grown = ProcessInfo.currentRss - before;
-    final authors = Set<Author>.identity()..addAll([for (final book in books) book.author]);
+    final authors = Set<Author>.identity()..addAll(books.map((book) => book.author).toList());
 
     // Assert
     expect(kept, hasLength(20));

@@ -86,7 +86,7 @@ void main() {
         notes.notes.groupBy((o) => o.priority).count().stream(),
         notes.notes.join(other: notes.folders, on: (first, second) => first.folderId.eqColumn(second.id)).stream(),
       ];
-      final ends = [for (final stream in streams) stream.drain<void>()];
+      final ends = streams.map((stream) => stream.drain<void>()).toList();
       final lease = notes.lease;
       await pumpEventQueue();
 
@@ -175,7 +175,7 @@ void main() {
 
       // Act
       notes.notes.all.stream().listen(
-        (rows) => events.add('rows'),
+        (_) => events.add('rows'),
         onError: (Object error) => events.add('${error.runtimeType}'),
         onDone: done.complete,
       );
@@ -198,7 +198,7 @@ void main() {
 
       // Act
       stream.listen(
-        (rows) => events.add('rows'),
+        (_) => events.add('rows'),
         onError: (Object error) => events.add('${error.runtimeType}'),
         onDone: done.complete,
       );

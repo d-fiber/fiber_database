@@ -28,7 +28,7 @@
 // in legal action.
 
 /// A text as SQLite stores it.
-extension WellFormedText on String {
+extension WellFormedTextExtension on String {
   /// This text with each lone surrogate replaced by U+FFFD, as a bound
   /// text reaches SQLite, which keeps it in UTF-8.
   String get wellFormed {

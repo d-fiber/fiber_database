@@ -1,9 +1,17 @@
 include: all_lint_rules.yaml
 formatter:
   page_width: 120
+plugins:
+  fiber_lint:
+    version: ^1.6.0
+    diagnostics:
+      no_watch_word: true
+      no_scoped_verb: true
+      root_selectors: true
+      initialized_flag: true
+      no_open_word: true
 analyzer:
   exclude:
-    - "**/*.g.dart"
     - build/**
   language:
     strict-casts: true

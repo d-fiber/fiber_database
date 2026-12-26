@@ -103,7 +103,7 @@ void main() {
       const kinds = ValueKind.values;
 
       // Act
-      final types = [for (final kind in kinds) kind.sqlType.sql];
+      final types = kinds.map((kind) => kind.sqlType.sql).toList();
 
       // Assert
       expect(types, ['INTEGER', 'REAL', 'INTEGER', 'TEXT', 'INTEGER', 'INTEGER', 'BLOB', 'TEXT', 'INTEGER']);
@@ -182,7 +182,7 @@ void main() {
       const files = [historyPath, 'lib/$tablesFile'];
 
       // Act
-      final folders = [for (final file in files) file.substring(0, file.lastIndexOf('/') + 1)];
+      final folders = files.map((file) => file.substring(0, file.lastIndexOf('/') + 1)).toList();
 
       // Assert
       expect(files, ['lib/gen/database/schema.g.dart', 'lib/gen/database/tables.g.dart']);

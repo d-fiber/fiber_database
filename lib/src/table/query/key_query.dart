@@ -96,7 +96,7 @@ final class KeyQuery<T extends Object, K extends Object, W extends Where<W>, U e
   /// of its tables.
   @override
   Stream<T?> stream({bool isDistinct = true}) =>
-      _session.follow(() => [?get()], isDistinct: isDistinct).map((rows) => rows.firstOrNull);
+      _session.follow(read: () => [?get()], isDistinct: isDistinct).map((rows) => rows.firstOrNull);
 
   /// 1 when a live row has the key, else 0.
   @override

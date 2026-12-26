@@ -60,7 +60,7 @@ void main() {
       final first = db.writerCounts.all.order(column: (o) => o.novels).first();
 
       // Assert
-      expect([for (final row in counts) row.novels], [2, 1]);
+      expect(counts.map((row) => row.novels).toList(), [2, 1]);
       expect(hugos.single.novels, 2);
       expect(first?.writerId, sand.id);
       expect(db.writerCounts.all.count(), 2);

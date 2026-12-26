@@ -96,11 +96,11 @@ bool _sameRows<R>(List<R> previous, List<R> next) {
   if (identical(previous, next)) return true;
   final before = _rawOf[previous];
   final after = _rawOf[next];
-  if (before != null && after != null) return _sameValues(before, after);
+  if (before != null && after != null) return _sameValues(before: before, after: after);
   return _deep.equals(previous, next);
 }
 
-bool _sameValues(List<List<List<Object?>>> before, List<List<List<Object?>>> after) {
+bool _sameValues({required List<List<List<Object?>>> before, required List<List<List<Object?>>> after}) {
   if (before.length != after.length) return false;
   for (var statement = 0; statement < before.length; statement++) {
     final a = before[statement];
@@ -111,14 +111,14 @@ bool _sameValues(List<List<List<Object?>>> before, List<List<List<Object?>>> aft
       final y = b[row];
       if (x.length != y.length) return false;
       for (var column = 0; column < x.length; column++) {
-        if (!_sameValue(x[column], y[column])) return false;
+        if (!_sameValue(a: x[column], b: y[column])) return false;
       }
     }
   }
   return true;
 }
 
-bool _sameValue(Object? a, Object? b) {
+bool _sameValue({required Object? a, required Object? b}) {
   if (a is Uint8List && b is Uint8List) {
     if (a.length != b.length) return false;
     for (var index = 0; index < a.length; index++) {

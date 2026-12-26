@@ -52,7 +52,7 @@ void main() {
 
   tearDown(() => leases.release());
 
-  List<int> ids(List<Measure> rows) => [for (final row in rows) row.id];
+  List<int> ids(List<Measure> rows) => rows.map((row) => row.id).toList();
 
   List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.all.insert(drafts).orThrow());
 
@@ -182,7 +182,7 @@ void main() {
         1 / 3,
         2.2250738585072014e-308,
       ];
-      seed([for (final value in values) MeasureDraft(total: value)]);
+      seed(values.map((value) => MeasureDraft(total: value)).toList());
 
       // Act
       final count = stress.measures.where((o) => o.total.isIn(values)).count();

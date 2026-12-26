@@ -49,7 +49,7 @@ void main() {
 
   tearDown(() => leases.release());
 
-  List<int> ids(List<Measure> rows) => [for (final row in rows) row.id];
+  List<int> ids(List<Measure> rows) => rows.map((row) => row.id).toList();
 
   List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.all.insert(drafts).orThrow());
 
@@ -222,17 +222,14 @@ void main() {
       ];
 
       // Assert
-      expect(
-        [for (final rows in results) ids(rows)],
-        [
-          [percent],
-          [underscore],
-          [backslash],
-          [percent],
-          [underscore],
-          [backslash],
-        ],
-      );
+      expect(results.map(ids).toList(), [
+        [percent],
+        [underscore],
+        [backslash],
+        [percent],
+        [underscore],
+        [backslash],
+      ]);
     });
 
     test('containsIgnoringCase folds the ASCII letters only', () {

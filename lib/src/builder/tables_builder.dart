@@ -75,7 +75,7 @@ final class TablesBuilder implements Builder {
 
   @override
   Map<String, List<String>> get buildExtensions => {
-    r'$lib$': [for (final module in modules.modules) module.tablesFile],
+    r'$lib$': modules.modules.map((module) => module.tablesFile).toList(),
   };
 
   @override
@@ -83,7 +83,7 @@ final class TablesBuilder implements Builder {
     final package = buildStep.inputId.package;
     final ids = await buildStep.findAssets(Glob('lib/**.dart')).toList()
       ..sort((a, b) => a.path.compareTo(b.path));
-    final libraries = [for (final _ in modules.modules) <LibraryElement>[]];
+    final libraries = modules.modules.map((_) => <LibraryElement>[]).toList();
     for (final id in ids) {
       if (id.path.endsWith('.g.dart') ||
           !PackageReader.mayDeclare(await buildStep.readAsString(id)) ||
@@ -100,7 +100,7 @@ final class TablesBuilder implements Builder {
       }
       libraries[modules.modules.indexOf(module)].add(library);
     }
-    final paths = [for (final id in ids) id.path];
+    final paths = ids.map((id) => id.path).toList();
     for (var index = 0; index < modules.modules.length; index++) {
       await _buildModule(
         buildStep: buildStep,

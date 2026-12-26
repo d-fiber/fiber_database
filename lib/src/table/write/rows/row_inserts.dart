@@ -44,9 +44,7 @@ base mixin RowInserts<T extends Object, K extends Object, W extends Where<W>, U 
   /// Writes [draft] as a new row, with its lists, and returns the row as
   /// stored.
   WriteResult<T> insertDraft(D draft) {
-    if (shape.lists.isNotEmpty) {
-      return insert([draft]).map((rows) => rows.single);
-    }
+    if (shape.lists.isNotEmpty) return insert([draft]).map((rows) => rows.single);
     final values = insertValuesOf(draft);
     final plan = session.plan;
     if (plan.check(values: values, columns: plan.insertColumns) case final violation?) {
@@ -77,7 +75,7 @@ base mixin RowInserts<T extends Object, K extends Object, W extends Where<W>, U 
     session.maintain();
     final now = session.owner.now();
     final plan = session.plan;
-    final values = [for (final draft in drafts) plan.insertValues(draft: draft, now: now)];
+    final values = drafts.map((draft) => plan.insertValues(draft: draft, now: now)).toList();
     for (final row in values) {
       if (plan.check(values: row, columns: plan.insertColumns) case final violation?) {
         return Rejected(table: name, conflict: WriteConflict.invalid, violation: violation);

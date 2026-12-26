@@ -120,7 +120,7 @@ void main() {
       final subscription = db.books
           .where((o) => o.id.eq(seed.indiana.id))
           .stream()
-          .listen((rows) => tags.add([for (final tag in rows.single.tags) tag.label]));
+          .listen((rows) => tags.add(rows.single.tags.map((tag) => tag.label).toList()));
       await pumpEventQueue();
 
       // Act
@@ -204,7 +204,7 @@ void main() {
       final counts = <int>[];
       final subscription = db.books
           .leftJoin(other: db.loans, on: (first, second) => first.isbn.eqColumn(second.isbn))
-          .where((first, second) => first.id.eq(seed.indiana.id))
+          .where((first, _) => first.id.eq(seed.indiana.id))
           .stream()
           .listen((rows) => counts.add(rows.where((row) => row.second != null).length));
       await pumpEventQueue();
@@ -310,7 +310,7 @@ void main() {
           .groupBy((o) => o.writer.name)
           .count()
           .stream()
-          .listen((groups) => names.add([for (final g in groups) g.key]));
+          .listen((groups) => names.add(groups.map((g) => g.key).toList()));
       await pumpEventQueue();
 
       // Act

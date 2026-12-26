@@ -47,7 +47,7 @@ void main() {
 
   tearDown(() => leases.release());
 
-  void expectInvalid(WriteResult<Object?> result, String field) {
+  void expectInvalid({required WriteResult<Object?> result, required String field}) {
     expect(result, isA<Rejected<Object?>>());
     final rejected = result as Rejected<Object?>;
     expect(rejected.conflict, WriteConflict.invalid);
@@ -70,11 +70,11 @@ void main() {
       final upsertedAll = db.accounts.all.save([stored.copyWith(credits: 11)]);
 
       // Assert
-      expectInvalid(inserted, 'credits');
-      expectInvalid(insertedAll, 'credits');
-      expectInvalid(updated, 'credits');
-      expectInvalid(upserted, 'credits');
-      expectInvalid(upsertedAll, 'credits');
+      expectInvalid(result: inserted, field: 'credits');
+      expectInvalid(result: insertedAll, field: 'credits');
+      expectInvalid(result: updated, field: 'credits');
+      expectInvalid(result: upserted, field: 'credits');
+      expectInvalid(result: upsertedAll, field: 'credits');
       expect(db.accounts.all.count(), 1);
       expect(db.accounts.key(stored.id).get()!.credits, 0);
     });
@@ -96,11 +96,11 @@ void main() {
           .merge(const AccountDraft(handle: 'ann'), onUpdate: (o) => o.credits(-3));
 
       // Assert
-      expectInvalid(byKey, 'credits');
-      expectInvalid(byQuery, 'credits');
-      expectInvalid(upsertedBy, 'credits');
-      expectInvalid(upsertedByUpdate, 'credits');
-      expectInvalid(merged, 'credits');
+      expectInvalid(result: byKey, field: 'credits');
+      expectInvalid(result: byQuery, field: 'credits');
+      expectInvalid(result: upsertedBy, field: 'credits');
+      expectInvalid(result: upsertedByUpdate, field: 'credits');
+      expectInvalid(result: merged, field: 'credits');
       expect(db.accounts.key(stored.id).get()!.credits, 0);
     });
 
@@ -112,7 +112,7 @@ void main() {
       final result = db.accounts.key(stored.id).update((o) => o.credits(9)..incrementCredits(2));
 
       // Assert
-      expectInvalid(result, 'credits');
+      expectInvalid(result: result, field: 'credits');
       expect(db.accounts.key(stored.id).get()!.credits, 0);
     });
   });
@@ -126,7 +126,7 @@ void main() {
       final result = db.accounts.key(stored.id).update((o) => o.incrementCredits(5));
 
       // Assert
-      expectInvalid(result, 'credits');
+      expectInvalid(result: result, field: 'credits');
       expect(db.accounts.key(stored.id).get()!.credits, 9);
     });
 
@@ -140,7 +140,7 @@ void main() {
       final result = db.accounts.where((o) => o.credits.gte(0)).update((o) => o.incrementCredits(3));
 
       // Assert
-      expectInvalid(result, 'credits');
+      expectInvalid(result: result, field: 'credits');
       expect(db.accounts.key(low.id).get()!.credits, 1);
       expect(db.accounts.key(high.id).get()!.credits, 8);
     });
@@ -167,8 +167,8 @@ void main() {
       final upserted = db.slots.unique((o) => [o.device, o.slot]).save(key, onUpdate: (o) => o.incrementLevel(2));
 
       // Assert
-      expectInvalid(merged, 'level');
-      expectInvalid(upserted, 'level');
+      expectInvalid(result: merged, field: 'level');
+      expectInvalid(result: upserted, field: 'level');
       expect(db.slots.key(const SlotKey(device: 'a', slot: 1)).get()!.level, 99);
     });
 
@@ -196,8 +196,8 @@ void main() {
 
       // Assert
       expect(emoji, isA<Written<Account>>());
-      expectInvalid(tooLong, 'handle');
-      expectInvalid(combined, 'handle');
+      expectInvalid(result: tooLong, field: 'handle');
+      expectInvalid(result: combined, field: 'handle');
     });
 
     test('an empty text breaks a minimum of 1', () {
@@ -205,7 +205,7 @@ void main() {
       final result = db.accounts.insert(const AccountDraft(handle: ''));
 
       // Assert
-      expectInvalid(result, 'handle');
+      expectInvalid(result: result, field: 'handle');
     });
   });
 
@@ -218,8 +218,8 @@ void main() {
 
       // Assert
       expect(two, isA<Written<Account>>());
-      expectInvalid(one, 'code');
-      expectInvalid(three, 'code');
+      expectInvalid(result: one, field: 'code');
+      expectInvalid(result: three, field: 'code');
     });
 
     test('a character outside the basic plane is one character for a '
@@ -240,7 +240,7 @@ void main() {
       final result = db.accounts.insert(const AccountDraft(handle: 'a', code: 'F\n'));
 
       // Assert
-      expectInvalid(result, 'code');
+      expectInvalid(result: result, field: 'code');
     });
   });
 

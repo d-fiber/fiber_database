@@ -44,6 +44,17 @@ import 'package:source_gen/source_gen.dart';
 /// code written so far, and what several sections of the library ask of
 /// its models.
 final class TablesCode {
+  /// The tables each view query and each `@SqlQuery` statement reads, by
+  /// its SQL, as SQLite plans it on the tables of the last version.
+  late final Map<String, List<String>> readTables = readTablesOf(
+    version: history.versions.last,
+    statements: {
+      for (final view in package.views) view.query,
+      for (final queries in package.queries)
+        for (final method in queries.methods) method.sql,
+    },
+  );
+
   /// What the builder read of the models of the package.
   final PackageSpec package;
 
@@ -88,17 +99,6 @@ final class TablesCode {
   /// guarantee exists.
   ModelSpec model(String className) => package.model(className)!;
 
-  /// The tables each view query and each `@SqlQuery` statement reads, by
-  /// its SQL, as SQLite plans it on the tables of the last version.
-  late final Map<String, List<String>> readTables = readTablesOf(
-    version: history.versions.last,
-    statements: {
-      for (final view in package.views) view.query,
-      for (final queries in package.queries)
-        for (final method in queries.methods) method.sql,
-    },
-  );
-
   /// Whether a `Ref` field of a model refers to the model [className].
   bool isReferenced(String className) => _referenced.contains(className);
 
@@ -134,7 +134,10 @@ final class TablesCode {
   /// each related row, deep ones included.
   int width(ModelSpec model) => _widths[model.className] ??=
       columns.of(model).length +
-      [for (final relation in model.relations) width(this.model(relation.target))].fold(0, (sum, width) => sum + width);
+      model.relations
+          .map((relation) => width(this.model(relation.target)))
+          .toList()
+          .fold(0, (sum, width) => sum + width);
 
   /// The type of [field] as its declaration writes it.
   String typeOf(FieldSpec field) => switch (field) {

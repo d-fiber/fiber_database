@@ -231,12 +231,12 @@ final class DatabaseUnknownValueError extends DatabaseSetupError {
 
   /// The error of the stored name [value], which none of [choices] has.
   DatabaseUnknownValueError({required this.value, required List<Enum> choices})
-    : choices = [for (final choice in choices) choice.name],
+    : choices = choices.map((choice) => choice.name).toList(),
       super(
         name: 'DatabaseUnknownValueError',
         message:
             'A row holds "$value", which is no value of its enum anymore '
-            '(${[for (final choice in choices) choice.name].join(', ')}). A '
+            '(${choices.map((choice) => choice.name).toList().join(', ')}). A '
             'value removed from an enum stays in the rows already stored: '
             'keep it, or write a migration step that changes those rows.',
       );

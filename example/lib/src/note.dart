@@ -35,15 +35,11 @@ import 'package:fiber_database/fiber_database.dart';
 @Table(name: 'notes')
 final class Note {
   final NoteId id;
-
   @Searchable()
   @TextLength(min: 1, max: 500)
   final String text;
-
   final DateTime? pinnedAt;
-
   final Priority priority;
-
   final Folder? folder;
 
   const Note({required this.id, required this.text, this.pinnedAt, this.priority = Priority.normal, this.folder});

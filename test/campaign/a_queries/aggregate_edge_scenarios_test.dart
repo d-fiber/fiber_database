@@ -49,7 +49,7 @@ void main() {
 
   tearDown(() => leases.release());
 
-  List<int> ids(List<Measure> rows) => [for (final row in rows) row.id];
+  List<int> ids(List<Measure> rows) => rows.map((row) => row.id).toList();
 
   List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.all.insert(drafts).orThrow());
 
@@ -347,8 +347,8 @@ void main() {
       final nodes = stress.nodes.page(const TablePageRequest()).items;
 
       // Assert
-      expect([for (final row in keywords) row.order], [1, 3, 5]);
-      expect([for (final row in nodes) row.id], ['z', 'a', 'm']);
+      expect(keywords.map((row) => row.order).toList(), [1, 3, 5]);
+      expect(nodes.map((row) => row.id).toList(), ['z', 'a', 'm']);
     });
 
     test('a page after the last row of the table is empty', () {

@@ -39,13 +39,19 @@ final KeyGenerator keyGenerator = KeyGenerator._();
 /// secure random source.
 @internal
 final class KeyGenerator {
-  KeyGenerator._();
-
   final Random _random = Random.secure();
   static const String _hex = '0123456789abcdef';
 
   /// The letters of the base 32 of Crockford, which a ULID writes.
   static const String _crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+  /// The millisecond of the last ULID given.
+  int _lastTime = -1;
+
+  /// The 16 random digits of the last ULID given, in base 32.
+  final List<int> _lastRandom = List<int>.filled(16, 0);
+
+  KeyGenerator._();
 
   /// A random UUID version 4, in lowercase, with its dashes.
   String uuid() {
@@ -63,12 +69,6 @@ final class KeyGenerator {
     }
     return '$text';
   }
-
-  /// The millisecond of the last ULID given.
-  int _lastTime = -1;
-
-  /// The 16 random digits of the last ULID given, in base 32.
-  final List<int> _lastRandom = List<int>.filled(16, 0);
 
   /// A ULID: the milliseconds of [now] since the epoch on 10 characters,
   /// then 80 random bits on 16, so that the keys sort by their time.

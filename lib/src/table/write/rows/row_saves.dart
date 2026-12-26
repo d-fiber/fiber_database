@@ -53,7 +53,7 @@ base mixin RowSaves<T extends Object, K extends Object, W extends Where<W>, U ex
     session.maintain();
     final now = session.owner.now();
     final plan = session.plan;
-    final values = [for (final row in rows) plan.modelValues(row: row, now: now)];
+    final values = rows.map((row) => plan.modelValues(row: row, now: now)).toList();
     for (final row in values) {
       if (plan.check(values: row, columns: shape.columns) case final violation?) {
         return Rejected(table: name, conflict: WriteConflict.invalid, violation: violation);
@@ -123,7 +123,7 @@ base mixin RowSaves<T extends Object, K extends Object, W extends Where<W>, U ex
       final answered = queryLog.timed(sql: sql, run: () => statement.select(values).rows.single);
       if (checked.isNotEmpty) {
         final plan = session.plan;
-        if (plan.check(values: [for (final column in checked) answered[plan.indexOf(column)]], columns: checked)
+        if (plan.check(values: checked.map((column) => answered[plan.indexOf(column)]).toList(), columns: checked)
             case final violation?) {
           throw RuleBrokenException(violation);
         }

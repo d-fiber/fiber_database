@@ -70,10 +70,10 @@ final class RowsView extends StatelessWidget {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                columns: [for (final column in rows.columns) DataColumn(label: Text(column))],
-                rows: [
-                  for (final row in rows.rows) DataRow(cells: [for (final value in row) DataCell(Text(value))]),
-                ],
+                columns: rows.columns.map((column) => DataColumn(label: Text(column))).toList(),
+                rows: rows.rows
+                    .map((row) => DataRow(cells: row.map((value) => DataCell(Text(value))).toList()))
+                    .toList(),
               ),
             ),
           ),

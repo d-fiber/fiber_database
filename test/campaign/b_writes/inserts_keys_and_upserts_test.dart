@@ -117,7 +117,7 @@ void main() {
 
       // Assert
       expect(result, isA<Rejected<List<Account>>>());
-      expect([for (final row in db.accounts.order(column: (o) => o.id).get()) row.handle], ['kept', 'after']);
+      expect(db.accounts.order(column: (o) => o.id).get().map((row) => row.handle).toList(), ['kept', 'after']);
     });
   });
 
@@ -133,12 +133,12 @@ void main() {
       ]).orThrow();
 
       // Assert
-      final ids = [for (final badge in badges) badge.id];
+      final ids = badges.map((badge) => badge.id).toList();
       expect(ids.toSet(), hasLength(1000));
       expect([...ids]..sort(), ids);
       expect(
-        [for (final badge in db.badges.order(column: (o) => o.id).get()) badge.label],
-        [for (final badge in badges) badge.label],
+        db.badges.order(column: (o) => o.id).get().map((badge) => badge.label).toList(),
+        badges.map((badge) => badge.label).toList(),
       );
     });
 
@@ -413,7 +413,7 @@ void main() {
       // Assert
       final read = library.books.key(book.id).get()!;
       expect(read.title, 'B');
-      expect([for (final tag in read.tags) tag.label], ['poem', 'novel']);
+      expect(read.tags.map((tag) => tag.label).toList(), ['poem', 'novel']);
     });
 
     test('with a tag that is not stored, keeps the row and its list as they '
@@ -431,7 +431,7 @@ void main() {
       expect((result as Rejected).conflict, WriteConflict.foreignKey);
       final read = library.books.key(book.id).get()!;
       expect(read.title, 'A');
-      expect([for (final tag in read.tags) tag.label], ['novel']);
+      expect(read.tags.map((tag) => tag.label).toList(), ['novel']);
     });
 
     test('unique().merge writes no list, even for a new row', () {

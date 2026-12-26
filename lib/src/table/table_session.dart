@@ -192,7 +192,7 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
       rows: rows,
       trees: [PlacedTree(tree: tree, base: 0)],
     );
-    return [for (final row in rows) shape.read(RowValues(row), 0, loaded)];
+    return rows.map((row) => shape.read(RowValues(row), 0, loaded)).toList();
   }
 
   /// The single value of the single row [statement] selects.
@@ -349,7 +349,7 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
   /// The rows [read] returns, read again after each write of this table or
   /// of the tables of its related rows and lists.
   @override
-  Stream<List<R>> follow<R>(List<R> Function() read, {bool isDistinct = true}) =>
+  Stream<List<R>> follow<R>({required List<R> Function() read, bool isDistinct = true}) =>
       followedRows(owner: owner, tables: tree.tables, read: read, isDistinct: isDistinct);
 
   /// A new statement that reads every column of [tree].
@@ -366,7 +366,7 @@ final class TableSession<T extends Object, K extends Object, W extends Where<W>,
   String _keyLookupText() {
     final statement = selectRows()..write(' WHERE ');
     final key = KeyMembership(
-      columns: [for (final column in shape.keyColumnNames) ColumnRef(alias: alias, name: column)],
+      columns: shape.keyColumnNames.map((column) => ColumnRef(alias: alias, name: column)).toList(),
       keys: [List<Object>.filled(shape.keyColumnNames.length, 0)],
     );
     (bothOf(condition: key, also: visibility()) ?? key).writeTo(statement);

@@ -62,10 +62,9 @@ final class RowsPage {
     table: json['table']! as String,
     total: json['total']! as int,
     offset: json['offset']! as int,
-    columns: [for (final column in json['columns']! as List<Object?>) column! as String],
-    rows: [
-      for (final row in json['rows']! as List<Object?>)
-        [for (final value in row! as List<Object?>) '${value ?? 'null'}'],
-    ],
+    columns: (json['columns']! as List<Object?>).map((column) => column! as String).toList(),
+    rows: (json['rows']! as List<Object?>)
+        .map((row) => (row! as List<Object?>).map((value) => '${value ?? 'null'}').toList())
+        .toList(),
   );
 }

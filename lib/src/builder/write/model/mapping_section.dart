@@ -112,9 +112,9 @@ final class MappingSection extends ModelSection {
 
   String _keyOfCode(ModelSpec model) {
     if (!model.isKeyComposite) return 'value.${model.key.name}';
-    final parts = [
-      for (final field in model.keyFields) '${field.name}: ${_keyPartOf(field: field, access: 'value.${field.name}')}',
-    ];
+    final parts = model.keyFields
+        .map((field) => '${field.name}: ${_keyPartOf(field: field, access: 'value.${field.name}')}')
+        .toList();
     return '${model.keyClassName}(${parts.join(', ')})';
   }
 
@@ -128,7 +128,7 @@ final class MappingSection extends ModelSection {
 
   List<String> _encodeKeyCode(ModelSpec model) {
     if (!model.isKeyComposite) return [model.key.type.writeCode('value')];
-    return [for (final field in model.keyFields) tables.keyTypeOf(field).writeCode('value.${field.name}')];
+    return model.keyFields.map((field) => tables.keyTypeOf(field).writeCode('value.${field.name}')).toList();
   }
 
   /// The arguments of the constructor of the class whose fields are
@@ -138,17 +138,14 @@ final class MappingSection extends ModelSection {
   /// written, [isTopLevel] for a field of the model itself: a converter
   /// gives back the value it was given, and decoding it again, such as a
   /// JSON object, would cost more than the write.
-  List<String> _arguments({required List<FieldSpec> fields, required _ReadContext context, bool isTopLevel = true}) => [
-    for (final field in fields) '${field.name}: ${_read(field: field, context: context, isTopLevel: isTopLevel)}',
-  ];
+  List<String> _arguments({required List<FieldSpec> fields, required _ReadContext context, bool isTopLevel = true}) =>
+      fields.map((field) => '${field.name}: ${_read(field: field, context: context, isTopLevel: isTopLevel)}').toList();
 
   String _read({required FieldSpec field, required _ReadContext context, required bool isTopLevel}) {
     switch (field) {
       case ValueField(:final type):
         final index = context.index(context.nextColumn());
-        if (context.isStored && isTopLevel && type.converter != null) {
-          return 'source.${field.name}';
-        }
+        if (context.isStored && isTopLevel && type.converter != null) return 'source.${field.name}';
         return type.readCode(index);
       case RefField(:final target, :final isNullable):
         final index = context.index(context.nextColumn());

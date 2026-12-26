@@ -140,15 +140,16 @@ final class _NotesScreenState extends State<NotesScreen> {
           child: StreamBuilder<List<Note>>(
             initialData: _firstNotes,
             stream: _notes,
-            builder: (context, snapshot) => ListView(
-              children: [
-                for (final note in snapshot.data ?? const <Note>[])
-                  NoteTile(
-                    note: note,
-                    onTogglePin: () => _togglePin(note),
-                    onDelete: () => _database.notes.key(note.id).delete(),
-                  ),
-              ],
+            builder: (_, snapshot) => ListView(
+              children: (snapshot.data ?? const <Note>[])
+                  .map(
+                    (note) => NoteTile(
+                      note: note,
+                      onTogglePin: () => _togglePin(note),
+                      onDelete: () => _database.notes.key(note.id).delete(),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
         ),

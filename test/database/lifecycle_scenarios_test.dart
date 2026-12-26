@@ -62,7 +62,7 @@ void main() {
     final database = sqlite3.openInMemory();
 
     // Act
-    final taken = await Future.wait([for (final module in modules) leases.open(module: module, database: database)]);
+    final taken = await Future.wait(modules.map((module) => leases.open(module: module, database: database)).toList());
 
     // Assert
     expect(taken.map((lease) => lease.database).toSet(), hasLength(1));

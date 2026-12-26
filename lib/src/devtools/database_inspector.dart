@@ -55,8 +55,6 @@ final DatabaseInspector databaseInspector = DatabaseInspector._();
 ///   `clear=true`.
 @internal
 final class DatabaseInspector {
-  DatabaseInspector._();
-
   bool _isRegistered = false;
 
   /// The prefix of the names of the service extensions.
@@ -65,14 +63,16 @@ final class DatabaseInspector {
   /// The most rows a page gives.
   static const int maxPage = 500;
 
+  DatabaseInspector._();
+
   /// Makes the database of [databaseOf] visible to DevTools, in debug mode.
   void register(DatabaseOf databaseOf) {
     if (!kDebugMode || _isRegistered) return;
     _isRegistered = true;
-    developer.registerExtension('$prefix.modules', (method, parameters) async => _answer(() => modules(databaseOf())));
+    developer.registerExtension('$prefix.modules', (_, _) async => _answer(() => modules(databaseOf())));
     developer.registerExtension(
       '$prefix.rows',
-      (method, parameters) async => _answer(
+      (_, parameters) async => _answer(
         () => rows(
           database: databaseOf(),
           table: parameters['table'] ?? '',
@@ -83,7 +83,7 @@ final class DatabaseInspector {
     );
     developer.registerExtension(
       '$prefix.queries',
-      (method, parameters) async => _answer(() {
+      (_, parameters) async => _answer(() {
         if (parameters['enable'] case final enable?) {
           queryLog.isEnabled = enable == 'true';
         }
@@ -106,27 +106,29 @@ final class DatabaseInspector {
   /// The modules of [database], each with its version and its tables.
   Map<String, Object?> modules(CommonDatabase? database) {
     if (database == null) return {'open': false, 'modules': const <Object>[]};
-    final tables = [
-      for (final row in database.select(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT "
-        "LIKE 'sqlite_%' ORDER BY name",
-      ))
-        row['name'] as String,
-    ];
+    final tables = database
+        .select(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT "
+          "LIKE 'sqlite_%' ORDER BY name",
+        )
+        .map((row) => row['name'] as String)
+        .toList();
     return {
       'open': true,
-      'modules': [
-        for (final row in database.select('SELECT name, version FROM ${ModuleVersions.table} ORDER BY name'))
-          {
-            'name': row['name'],
-            'version': row['version'],
-            'tables': [
-              for (final table in tables)
-                if (table.startsWith('${row['name']}_'))
-                  {'name': table, 'rows': _count(database: database, table: table)},
-            ],
-          },
-      ],
+      'modules': database
+          .select('SELECT name, version FROM ${ModuleVersions.table} ORDER BY name')
+          .map(
+            (row) => {
+              'name': row['name'],
+              'version': row['version'],
+              'tables': [
+                for (final table in tables)
+                  if (table.startsWith('${row['name']}_'))
+                    {'name': table, 'rows': _count(database: database, table: table)},
+              ],
+            },
+          )
+          .toList(),
     };
   }
 
@@ -160,15 +162,13 @@ final class DatabaseInspector {
       'total': _count(database: database, table: table),
       'offset': offset,
       'columns': result.columnNames,
-      'rows': [
-        for (final row in result.rows) [for (final value in row) _json(value)],
-      ],
+      'rows': result.rows.map((row) => row.map(_json).toList()).toList(),
     };
   }
 
   Object? _json(Object? value) => switch (value) {
     final Uint8List bytes =>
-      '<${bytes.length} bytes: ${[for (final byte in bytes.take(16)) byte.toRadixString(16).padLeft(2, '0')].join()}>',
+      '<${bytes.length} bytes: ${bytes.take(16).map((byte) => byte.toRadixString(16).padLeft(2, '0')).toList().join()}>',
     final double number when !number.isFinite => '$number',
     _ => value,
   };
@@ -176,6 +176,6 @@ final class DatabaseInspector {
   /// The statements the typed tables ran last, the newest first.
   Map<String, Object?> queries() => {
     'enabled': queryLog.isEnabled,
-    'queries': [for (final entry in queryLog.entries.reversed) entry.toJson()],
+    'queries': queryLog.entries.reversed.map((entry) => entry.toJson()).toList(),
   };
 }

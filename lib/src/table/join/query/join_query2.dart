@@ -213,7 +213,7 @@ final class JoinQuery2<A extends Object, WA extends Where<WA>, B extends Object?
 
   /// The rows of this join now, then again after each write of its
   /// tables, as `Query.stream` does.
-  Stream<List<Joined2<A, B>>> stream({bool isDistinct = true}) => _plan.follow(get, isDistinct: isDistinct);
+  Stream<List<Joined2<A, B>>> stream({bool isDistinct = true}) => _plan.follow(read: get, isDistinct: isDistinct);
 
   /// Each model of the first table this join reads, once, with the number
   /// of rows of the second table it matched: 0 for a `leftJoin` that found
@@ -231,20 +231,20 @@ final class JoinQuery2<A extends Object, WA extends Where<WA>, B extends Object?
   List<Counted<A>> countPerFirst() {
     final read = _plan.readCounts();
     final width = _plan.sides.first.tree.width;
-    return [
-      for (final row in read.rows)
-        Counted(value: _first.shape.read(RowValues(row), 0, read.loaded), count: row[width]! as int),
-    ];
+    return read.rows
+        .map((row) => Counted(value: _first.shape.read(RowValues(row), 0, read.loaded), count: row[width]! as int))
+        .toList();
   }
 
   List<Joined2<A, B>> _rows(JoinRows read) {
     final bases = _plan.bases;
-    return [
-      for (final row in read.rows)
-        Joined2(
-          first: _first.shape.read(RowValues(row), bases[0], read.loaded),
-          second: _readSecond(RowValues(row), bases[1], read.loaded),
-        ),
-    ];
+    return read.rows
+        .map(
+          (row) => Joined2(
+            first: _first.shape.read(RowValues(row), bases[0], read.loaded),
+            second: _readSecond(RowValues(row), bases[1], read.loaded),
+          ),
+        )
+        .toList();
   }
 }

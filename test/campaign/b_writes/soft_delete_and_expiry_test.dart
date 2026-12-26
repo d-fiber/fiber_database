@@ -242,7 +242,7 @@ void main() {
       final rows = db.accounts.all.insert([
         for (var index = 0; index < 10000; index++) AccountDraft(handle: 'a$index'),
       ]).orThrow();
-      final keys = [for (final row in rows) row.id];
+      final keys = rows.map((row) => row.id).toList();
 
       // Act
       final deleted = db.accounts.keys(keys).delete();
@@ -280,7 +280,7 @@ void main() {
       final read = db.pings.all.get();
 
       // Assert
-      expect([for (final ping in read) ping.token], ['young']);
+      expect(read.map((ping) => ping.token).toList(), ['young']);
       expect(db.pings.key(old.id).get(), isNull);
       expect(rowsIn(db: db, table: 'ledger_pings'), 2);
     });

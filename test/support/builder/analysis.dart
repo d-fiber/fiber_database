@@ -41,10 +41,9 @@ import 'package:path/path.dart' as p;
 List<Map<String, Object?>> databasePackages() {
   final source = File('.dart_tool/package_config.json');
   final json = jsonDecode(source.readAsStringSync()) as Map<String, Object?>;
-  return [
-    for (final package in json['packages']! as List<Object?>)
-      _absolute(package: package! as Map<String, Object?>, config: source.absolute.uri),
-  ];
+  return (json['packages']! as List<Object?>)
+      .map((package) => _absolute(package: package! as Map<String, Object?>, config: source.absolute.uri))
+      .toList();
 }
 
 Map<String, Object?> _absolute({required Map<String, Object?> package, required Uri config}) => {

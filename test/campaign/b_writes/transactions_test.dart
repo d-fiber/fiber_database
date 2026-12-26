@@ -49,7 +49,7 @@ void main() {
 
   tearDown(() => leases.release());
 
-  List<String> handles() => [for (final account in db.accounts.order(column: (o) => o.id).get()) account.handle];
+  List<String> handles() => db.accounts.order(column: (o) => o.id).get().map((account) => account.handle).toList();
 
   group('nesting', () {
     test('a middle transaction that throws, caught by the outer one, undoes '

@@ -99,7 +99,7 @@ final class IncludingQuery<T extends Object, I extends Object> {
 
   List<Included<T, I>> _load(List<T> rows) {
     if (rows.isEmpty) return const [];
-    final keys = [for (final row in rows) _session.encodedKeyOf(row)];
+    final keys = rows.map(_session.encodedKeyOf).toList();
     final tree = TableTree.of(shape: _reverse.source, alias: _alias);
     final link = ColumnRef(alias: _alias, name: _reverse.column);
     final statement = SqlStatement()

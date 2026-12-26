@@ -97,7 +97,7 @@ abstract base class RowWritesBase<
       ..writeIdentifier(TableSession.alias)
       ..write(' WHERE ');
     final keyed = KeyMembership(
-      columns: [for (final column in shape.keyColumnNames) ColumnRef(alias: TableSession.alias, name: column)],
+      columns: shape.keyColumnNames.map((column) => ColumnRef(alias: TableSession.alias, name: column)).toList(),
       keys: [key],
     );
     (bothOf(condition: keyed, also: session.visibility()) ?? keyed).writeTo(statement);

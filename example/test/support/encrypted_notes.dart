@@ -36,13 +36,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 final class EncryptedNotes {
   static const MethodChannel _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
-
   final Directory folder;
-
   final MemoryKeyStore keys = MemoryKeyStore();
 
   EncryptedNotes() : folder = Directory.systemTemp.createTempSync('database_example') {
-    _messenger.setMockMethodCallHandler(_pathProvider, (call) async => folder.path);
+    _messenger.setMockMethodCallHandler(_pathProvider, (_) async => folder.path);
   }
 
   static TestDefaultBinaryMessenger get _messenger => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

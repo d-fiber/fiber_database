@@ -50,7 +50,9 @@ final class ModuleInfo {
   factory ModuleInfo.fromJson(Map<String, Object?> json) => ModuleInfo(
     name: json['name']! as String,
     version: json['version']! as int,
-    tables: [for (final table in json['tables']! as List<Object?>) TableInfo.fromJson(table! as Map<String, Object?>)],
+    tables: (json['tables']! as List<Object?>)
+        .map((table) => TableInfo.fromJson(table! as Map<String, Object?>))
+        .toList(),
   );
 
   /// Every module of [json], the answer of `ext.database.modules`, or

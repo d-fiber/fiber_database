@@ -47,7 +47,7 @@ void main() {
   tearDown(() => leases.release());
 
   Stream<List<String>> texts() =>
-      notes.notes.order(column: (o) => o.id).stream().map((rows) => [for (final row in rows) row.text]);
+      notes.notes.order(column: (o) => o.id).stream().map((rows) => rows.map((row) => row.text).toList());
 
   group('the first rows', () {
     test('are read when the listener starts, not when the stream is made', () async {

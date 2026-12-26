@@ -131,7 +131,7 @@ void main() {
       db.posts.update(Post(id: post.id, author: ann, body: 'p', topics: [b, a, b])).orThrow();
 
       // Assert
-      expect([for (final topic in db.posts.key(post.id).get()!.topics) topic.name], ['b', 'a', 'b']);
+      expect(db.posts.key(post.id).get()!.topics.map((topic) => topic.name).toList(), ['b', 'a', 'b']);
       expect(rowsIn(db: db, table: 'ledger_posts_topics'), 3);
     });
 

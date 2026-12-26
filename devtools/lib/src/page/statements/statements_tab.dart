@@ -56,10 +56,12 @@ final class StatementsTab extends StatelessWidget {
       ),
       Expanded(
         child: ListView(
-          children: [
-            for (final statement in statements)
-              ListTile(dense: true, title: Text(statement.sql), trailing: Text('${statement.micros} µs')),
-          ],
+          children: statements
+              .map(
+                (statement) =>
+                    ListTile(dense: true, title: Text(statement.sql), trailing: Text('${statement.micros} µs')),
+              )
+              .toList(),
         ),
       ),
     ],

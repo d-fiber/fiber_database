@@ -40,14 +40,14 @@ final QueryLog queryLog = QueryLog._();
 /// debug mode once DevTools turns it on.
 @internal
 final class QueryLog {
-  QueryLog._();
-
   /// How many statements are kept, the oldest dropped first.
   static const int capacity = 200;
   final ListQueue<LoggedQuery> _entries = ListQueue();
 
   /// Whether the statements are timed and kept, turned on by DevTools.
   bool isEnabled = false;
+
+  QueryLog._();
 
   /// The statements kept, the oldest first.
   List<LoggedQuery> get entries => List.unmodifiable(_entries);

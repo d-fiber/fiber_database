@@ -235,7 +235,7 @@ final class ValueFieldReader {
     final spec = ConverterSpec(
       className: name,
       libraryUri: '${element.library.uri}',
-      typeArguments: [for (final argument in converterType.typeArguments) argument.getDisplayString()],
+      typeArguments: converterType.typeArguments.map((argument) => argument.getDisplayString()).toList(),
     );
     return FieldType(
       code: typeName,

@@ -128,14 +128,18 @@ final class TableReader {
   /// column.
   static bool _isDeclared(FieldElement field) => !field.isStatic && field.isOriginDeclaration;
 
-  static List<String> _names({required ConstantReader annotation, required String field}) => [
-    for (final value in annotation.read(field).listValue) value.toStringValue() ?? '',
-  ];
+  static List<String> _names({required ConstantReader annotation, required String field}) =>
+      annotation.read(field).listValue.map((value) => value.toStringValue() ?? '').toList();
 
-  static List<List<String>> _groupsOf({required ConstantReader annotation, required String field}) => [
-    for (final group in annotation.read(field).listValue)
-      [for (final name in group.getField('fields')?.toListValue() ?? const <DartObject>[]) name.toStringValue() ?? ''],
-  ];
+  static List<List<String>> _groupsOf({required ConstantReader annotation, required String field}) => annotation
+      .read(field)
+      .listValue
+      .map(
+        (group) => (group.getField('fields')?.toListValue() ?? const <DartObject>[])
+            .map((name) => name.toStringValue() ?? '')
+            .toList(),
+      )
+      .toList();
 
   static Duration? _durationOf(ConstantReader value) {
     if (value.isNull) return null;

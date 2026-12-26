@@ -38,26 +38,19 @@ import 'post.dart';
 @Table(name: 'accounts', isSoftDelete: true, onDelete: OnChange.cascade)
 final class Account {
   final int id;
-
   @Unique()
   @TextLength(min: 1, max: 8)
   final String handle;
-
   @Range(min: 0, max: 10)
   final int credits;
-
   @Matches('.{2}')
   final String? code;
-
   @Version()
   final int version;
-
   @CreatedAt()
   final DateTime createdAt;
-
   @UpdatedAt()
   final DateTime updatedAt;
-
   @References(onDelete: OnChange.setNull)
   final Ref<Post>? pinned;
 

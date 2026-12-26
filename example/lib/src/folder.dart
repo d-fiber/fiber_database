@@ -32,7 +32,6 @@ import 'package:fiber_database/fiber_database.dart';
 @Table(name: 'folders')
 final class Folder {
   final int id;
-
   @Unique()
   final String name;
 

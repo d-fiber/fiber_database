@@ -86,9 +86,7 @@ void main() {
   test('a view takes an isIn of more than a hundred values and several '
       'orders', () {
     // Arrange
-    final writers = [
-      for (final name in ['A', 'B', 'C']) writerOf(db: db, name: name),
-    ];
+    final writers = ['A', 'B', 'C'].map((name) => writerOf(db: db, name: name)).toList();
     novelOf(db: db, writer: writers[0], title: 'x');
     novelOf(db: db, writer: writers[0], title: 'y');
     novelOf(db: db, writer: writers[1], title: 'z');
@@ -103,7 +101,7 @@ void main() {
         .get();
 
     // Assert
-    expect([for (final row in rows) row.writerId], [writers[0].id, writers[2].id]);
+    expect(rows.map((row) => row.writerId).toList(), [writers[0].id, writers[2].id]);
   });
 
   test('a statement in SQL binds the bounds of int and reads no row as an '

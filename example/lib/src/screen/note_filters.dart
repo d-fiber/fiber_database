@@ -31,9 +31,7 @@ import 'package:material_ui/material_ui.dart';
 
 final class NoteFilters extends StatelessWidget {
   final bool isPinnedOnly;
-
   final ValueChanged<String> onSearchChanged;
-
   final ValueChanged<bool> onPinnedOnlyChanged;
 
   const NoteFilters({

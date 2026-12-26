@@ -171,14 +171,14 @@ void main() {
       expect(result, isA<Transferred>());
       final after = target.books.all.order(column: (b) => b.id).get();
       expect(
-        [for (final book in after) book.tags.map((tag) => tag.label).join()],
-        [for (final book in before) book.tags.map((tag) => tag.label).join()],
+        after.map((book) => book.tags.map((tag) => tag.label).join()).toList(),
+        before.map((book) => book.tags.map((tag) => tag.label).join()).toList(),
       );
       expect(
-        [for (final book in after) book.author.address.geo.lat],
-        [for (final book in before) book.author.address.geo.lat],
+        after.map((book) => book.author.address.geo.lat).toList(),
+        before.map((book) => book.author.address.geo.lat).toList(),
       );
-      expect([for (final book in after) book.coauthor?.name], [for (final book in before) book.coauthor?.name]);
+      expect(after.map((book) => book.coauthor?.name).toList(), before.map((book) => book.coauthor?.name).toList());
     });
   });
 

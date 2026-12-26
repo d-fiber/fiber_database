@@ -316,9 +316,7 @@ final class FieldReader {
 
   /// The `@Table` class a `Ref` of [type] names, or `null`.
   static ClassElement? _refTargetOf(DartType type) {
-    if (type is! InterfaceType || !checkers.ref.isExactlyType(type)) {
-      return null;
-    }
+    if (type is! InterfaceType || !checkers.ref.isExactlyType(type)) return null;
     return _tableClassOf(type.typeArguments.single);
   }
 

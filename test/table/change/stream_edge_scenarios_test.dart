@@ -53,9 +53,9 @@ void main() {
   test('several streams of one table each read every change', () async {
     // Arrange
     final seen = [<int>[], <int>[], <int>[]];
-    final subscriptions = [
-      for (final list in seen) stress.measures.all.stream().listen((rows) => list.add(rows.length)),
-    ];
+    final subscriptions = seen
+        .map((list) => stress.measures.all.stream().listen((rows) => list.add(rows.length)))
+        .toList();
     await pumpEventQueue();
 
     // Act

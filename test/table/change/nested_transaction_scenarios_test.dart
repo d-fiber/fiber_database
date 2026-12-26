@@ -80,7 +80,7 @@ void main() {
     });
 
     // Assert
-    expect([for (final row in measures.order(column: (o) => o.id).get()) row.label], ['outer', 'after']);
+    expect(measures.order(column: (o) => o.id).get().map((row) => row.label).toList(), ['outer', 'after']);
   });
 
   test('a transaction that throws rethrows the same object and keeps '
@@ -220,7 +220,7 @@ void main() {
     );
 
     // Assert
-    expect([for (final result in results) result.isWritten], [false, false, true]);
+    expect(results.map((result) => result.isWritten).toList(), [false, false, true]);
     expect(stress.nodes.order(column: (o) => o.id).get().map((node) => node.id), ['a', 'c']);
   });
 }

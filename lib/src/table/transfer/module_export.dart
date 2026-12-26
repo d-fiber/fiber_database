@@ -79,7 +79,7 @@ final class ModuleExport {
     if (module is! String || version is! int || tables is! List<Object?>) {
       throw const FormatException('A module needs its module, version and tables.');
     }
-    return ModuleExport(module: module, version: version, tables: [for (final table in tables) _table(table)]);
+    return ModuleExport(module: module, version: version, tables: tables.map(_table).toList());
   }
 
   static TableExport _table(Object? value) => switch (value) {
@@ -92,7 +92,7 @@ final class ModuleExport {
     'format': currentFormat,
     'module': module,
     'version': version,
-    'tables': [for (final table in tables) table.toJson()],
+    'tables': tables.map((table) => table.toJson()).toList(),
   };
 
   /// This module as a JSON text.

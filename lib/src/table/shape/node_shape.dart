@@ -57,7 +57,6 @@ base class NodeShape<T extends Object> {
 
   /// The lists of rows of other tables that each row holds.
   final List<ListShape<Object>> lists;
-
   final NodeReader<T> _read;
   static final Expando<int> _keyOffsets = Expando('the offset of a key');
 
@@ -117,14 +116,15 @@ base class NodeShape<T extends Object> {
 @immutable
 sealed class LinkShape {
   /// The name of the link, such as `author`.
-  final String segment;
-
-  const LinkShape({required this.segment});
+  String get segment;
 }
 
 /// A field whose type is another `@Table` model, such as the author of a
 /// book.
-final class RelationShape extends LinkShape {
+final class RelationShape implements LinkShape {
+  @override
+  final String segment;
+
   /// The column of this table that holds the key of the related row.
   final String column;
 
@@ -135,12 +135,15 @@ final class RelationShape extends LinkShape {
   final bool isNullable;
 
   /// The relation kept in the column [column], to a row of [target].
-  const RelationShape({required super.segment, required this.column, required this.target, required this.isNullable});
+  const RelationShape({required this.segment, required this.column, required this.target, required this.isNullable});
 }
 
 /// A field whose type is a `List` of another `@Table` model, such as the
 /// tags of a book, kept in order.
-final class ListShape<T extends Object> extends LinkShape {
+final class ListShape<T extends Object> implements LinkShape {
+  @override
+  final String segment;
+
   /// The column of [table] that keeps the position of an item in its list.
   static const String position = 'position';
 
@@ -161,7 +164,7 @@ final class ListShape<T extends Object> extends LinkShape {
 
   /// The list kept in [table], whose items are rows of [target].
   const ListShape({
-    required super.segment,
+    required this.segment,
     required this.table,
     required this.ownerKey,
     required this.owner,

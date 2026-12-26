@@ -42,5 +42,5 @@ final class PriorityListConverter extends ColumnConverter<List<Priority>, String
 
   @override
   List<Priority> fromSql(String value) =>
-      value.isEmpty ? const [] : [for (final name in value.split(',')) Priority.values.byName(name)];
+      value.isEmpty ? const [] : value.split(',').map((name) => Priority.values.byName(name)).toList();
 }

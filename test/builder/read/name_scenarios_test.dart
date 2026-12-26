@@ -49,7 +49,7 @@ void main() {
       'order', 'group', 'select', 'index', 'from', 'where', 'table', //
       'limit', 'offset', 'primary', 'key', 'check', 'unique', 'join',
     ];
-    final fields = [for (final word in words) '@Indexed()\n  final String? $word;'];
+    final fields = words.map((word) => '@Indexed()\n  final String? $word;').toList();
     const usage = '''
 import 'package:app/sql_words/database.tables.g.dart';
 
@@ -87,7 +87,7 @@ void use(NotesTables database) {
       'when', 'of', 'native', 'abstract', 'static', 'import', 'export',
       'library', 'part', 'deferred', 'implements', 'typedef', 'augment',
     ];
-    final fields = [for (final word in words) 'final int? $word;'];
+    final fields = words.map((word) => 'final int? $word;').toList();
     const usage = '''
 import 'package:app/dart_words/database.tables.g.dart';
 

@@ -32,9 +32,7 @@ import 'package:fiber_database_devtools/src/page/inspector_page.dart';
 import 'package:fiber_database_devtools/src/service/inspector_service.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const DatabaseDevToolsExtension());
-}
+void main() => runApp(const DatabaseDevToolsExtension());
 
 /// The `database` tab of DevTools, which reads the service extensions
 /// `ext.database.*` the app registers in debug mode.

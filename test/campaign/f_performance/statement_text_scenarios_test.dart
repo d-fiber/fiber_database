@@ -113,7 +113,7 @@ void main() {
         ),
     ]).orThrow();
 
-    List<String> labelsOf(Book book) => [for (final tag in book.tags) tag.label];
+    List<String> labelsOf(Book book) => book.tags.map((tag) => tag.label).toList();
 
     test('two reads of one row run the same text for its list', () {
       // Arrange
@@ -136,15 +136,15 @@ void main() {
         'get, a page and a join', () {
       // Arrange
       final stored = books(3);
-      final expected = [for (final book in stored) labelsOf(book)];
+      final expected = stored.map(labelsOf).toList();
 
       // Act
-      final found = [for (final book in stored) db.books.key(book.id).get()!];
+      final found = stored.map((book) => db.books.key(book.id).get()!).toList();
       final read = db.books.all.order(column: (b) => b.id).get();
       final page = db.books.all.page(const TablePageRequest(size: 10)).items;
       final joined = db.books
           .join(other: db.authors, on: (first, second) => first.author.id.eqColumn(second.id))
-          .order(column: (first, second) => first.id)
+          .order(column: (first, _) => first.id)
           .get();
 
       // Assert
@@ -163,13 +163,13 @@ void main() {
       // Act
       final read = db.books.all.order(column: (b) => b.id).get();
       final few = db.books
-          .where((b) => b.id.isIn([for (final book in stored.take(3)) book.id]))
+          .where((b) => b.id.isIn(stored.take(3).map((book) => book.id).toList()))
           .order(column: (b) => b.id)
           .get();
 
       // Assert
       expect(read, hasLength(250));
-      expect(read.map(labelsOf), [for (final book in stored) labelsOf(book)]);
+      expect(read.map(labelsOf), stored.map(labelsOf).toList());
       expect(few.map(labelsOf), read.take(3).map(labelsOf));
     });
 

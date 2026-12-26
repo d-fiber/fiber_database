@@ -296,7 +296,12 @@ void main() {
       const values = ['', 'Cart', '1cart', 'cart-items', 'app_database'];
 
       // Act
-      final names = [for (final value in values) () => ModuleName(value)];
+      final names = values
+          .map(
+            (value) =>
+                () => ModuleName(value),
+          )
+          .toList();
 
       // Assert
       for (final name in names) {

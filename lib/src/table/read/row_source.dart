@@ -39,5 +39,5 @@ abstract interface class RowSource {
 
   /// The rows [read] returns, read again after each write of the tables
   /// they read, only when they changed unless [isDistinct] is false.
-  Stream<List<R>> follow<R>(List<R> Function() read, {bool isDistinct = true});
+  Stream<List<R>> follow<R>({required List<R> Function() read, bool isDistinct = true});
 }

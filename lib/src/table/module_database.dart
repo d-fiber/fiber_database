@@ -204,7 +204,7 @@ abstract base class ModuleDatabase with Initializable {
   ModuleExport exportJson() => ModuleExport(
     module: '${lease.module.name}',
     version: lease.module.version,
-    tables: [for (final table in tableNames) exportTable(database: database, table: table)],
+    tables: tableNames.map((table) => exportTable(database: database, table: table)).toList(),
   );
 
   /// Replaces every row of the module with those of [data], and returns

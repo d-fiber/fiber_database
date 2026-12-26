@@ -84,7 +84,7 @@ final class SearchQuery<T extends Object, W extends Where<W>> {
     session: session,
     where: where,
     search: search,
-    match: [for (final word in _word.allMatches(text)) '"${word[0]}"*'].join(' '),
+    match: _word.allMatches(text).map((word) => '"${word[0]}"*').toList().join(' '),
   );
 
   SearchQuery<T, W> _copy({Condition? condition, int? limit, int? offset}) => SearchQuery._(
@@ -146,7 +146,7 @@ final class SearchQuery<T extends Object, W extends Where<W>> {
 
   /// The rows that match now, then again after each write of the table,
   /// as `Query.stream` does.
-  Stream<List<T>> stream({bool isDistinct = true}) => _session.follow(get, isDistinct: isDistinct);
+  Stream<List<T>> stream({bool isDistinct = true}) => _session.follow(read: get, isDistinct: isDistinct);
 
   List<T> _rows(int? limit) {
     if (_match.isEmpty) return const [];

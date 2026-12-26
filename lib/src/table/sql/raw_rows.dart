@@ -48,7 +48,7 @@ final class RawRows {
       sql: sql,
       run: () => owner.statements.select(sql: sql, parameters: arguments),
     );
-    return RawRows._(columns: result.columnNames, rows: [for (final row in result.rows) RowValues(row)]);
+    return RawRows._(columns: result.columnNames, rows: result.rows.map(RowValues.new).toList());
   }
 
   /// The index of the column [name] in each row.

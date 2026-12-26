@@ -166,17 +166,18 @@ final class JoinQuery3<
 
   /// The rows of this join now, then again after each write of its
   /// tables, as `Query.stream` does.
-  Stream<List<Joined3<A, B, C>>> stream({bool isDistinct = true}) => _plan.follow(get, isDistinct: isDistinct);
+  Stream<List<Joined3<A, B, C>>> stream({bool isDistinct = true}) => _plan.follow(read: get, isDistinct: isDistinct);
 
   List<Joined3<A, B, C>> _rows(JoinRows read) {
     final bases = _plan.bases;
-    return [
-      for (final row in read.rows)
-        Joined3(
-          first: _first.shape.read(RowValues(row), bases[0], read.loaded),
-          second: _readSecond(RowValues(row), bases[1], read.loaded),
-          third: _readThird(RowValues(row), bases[2], read.loaded),
-        ),
-    ];
+    return read.rows
+        .map(
+          (row) => Joined3(
+            first: _first.shape.read(RowValues(row), bases[0], read.loaded),
+            second: _readSecond(RowValues(row), bases[1], read.loaded),
+            third: _readThird(RowValues(row), bases[2], read.loaded),
+          ),
+        )
+        .toList();
   }
 }

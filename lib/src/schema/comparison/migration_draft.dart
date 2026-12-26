@@ -51,7 +51,7 @@ final class MigrationDraft {
       for (final difference in differences)
         if (!difference.isAutomatic) difference.what,
     ],
-    changes: [for (final difference in differences) difference.what],
+    changes: differences.map((difference) => difference.what).toList(),
   );
 
   const MigrationDraft._({required this.statements, required this.notes, required this.changes});

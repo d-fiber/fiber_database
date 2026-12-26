@@ -72,9 +72,7 @@ Condition? visibilityOf({
 /// reverse relation. `null` for a table that keeps every row.
 @internal
 Condition? liveRowsOf({required NodeShape<Object> shape, required String alias, required DatabaseClock clock}) {
-  if (shape.expiry == null) {
-    return visibilityOf(shape: shape, alias: alias, scope: RowScope.live, now: clock());
-  }
+  if (shape.expiry == null) return visibilityOf(shape: shape, alias: alias, scope: RowScope.live, now: clock());
   return Deferred(
     build: () => visibilityOf(shape: shape, alias: alias, scope: RowScope.live, now: clock())!,
     aliases: {alias},

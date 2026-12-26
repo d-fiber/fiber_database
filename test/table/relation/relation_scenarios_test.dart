@@ -54,9 +54,9 @@ void main() {
 
   tearDown(() => leases.release());
 
-  List<String> titles(List<Book> books) => [for (final book in books) book.title];
+  List<String> titles(List<Book> books) => books.map((book) => book.title).toList();
 
-  List<String> labels(Book? book) => [for (final tag in book?.tags ?? const <Tag>[]) tag.label];
+  List<String> labels(Book? book) => (book?.tags ?? const <Tag>[]).map((tag) => tag.label).toList();
 
   int links() => countRows(database: db.database, table: 'library_books_tags');
 
@@ -83,7 +83,7 @@ void main() {
       final ids = [seed.notreDame.id, seed.indiana.id];
 
       // Act
-      final books = [for (final id in ids) db.books.key(id).get()];
+      final books = ids.map((id) => db.books.key(id).get()).toList();
       final anonymous = db.authors.key(seed.anonymous.id).get();
 
       // Assert
@@ -123,7 +123,7 @@ void main() {
 
       // Assert
       expect(statements, hasLength(1));
-      expect([for (final book in books) book.tags], everyElement(isEmpty));
+      expect(books.map((book) => book.tags).toList(), everyElement(isEmpty));
       expect(books.first.author.name, 'Victor Hugo');
     });
 
@@ -199,7 +199,7 @@ void main() {
 
       // Assert
       expect(french, 4);
-      expect([for (final author in parisians) author.name], ['Victor Hugo']);
+      expect(parisians.map((author) => author.name).toList(), ['Victor Hugo']);
       expect(titles(byCity), ['Indiana']);
     });
 
@@ -452,7 +452,7 @@ void main() {
       final subscription = db.books
           .where((b) => b.id.eq(seed.indiana.id))
           .stream()
-          .listen((books) => names.add([for (final book in books) book.author.name]));
+          .listen((books) => names.add(books.map((book) => book.author.name).toList()));
       await pumpEventQueue();
 
       // Act

@@ -61,7 +61,7 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
 
   /// For each column of the table, its index among [insertColumns], or -1
   /// for the key the database gives.
-  late final List<int> _insertedAt = [for (final column in shape.columns) _insertIndex[column] ?? -1];
+  late final List<int> _insertedAt = shape.columns.map((column) => _insertIndex[column] ?? -1).toList();
 
   /// Whether the row an insert stores is known without reading it back.
   late final bool isRowKnownOnInsert = [
@@ -224,9 +224,7 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
   /// breaks a rule of its field, or `null`.
   Violation? checkRows({required List<List<Object?>> rows, required List<String> columns}) {
     for (final row in rows) {
-      if (check(values: row, columns: columns) case final violation?) {
-        return violation;
-      }
+      if (check(values: row, columns: columns) case final violation?) return violation;
     }
     return null;
   }

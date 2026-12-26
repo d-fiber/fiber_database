@@ -155,16 +155,13 @@ void main() {
       ];
 
       // Assert
-      expect(
-        [for (final result in results) (result as TransferRejected).problem],
-        [
-          TransferProblem.module,
-          TransferProblem.version,
-          TransferProblem.table,
-          TransferProblem.column,
-          TransferProblem.constraint,
-        ],
-      );
+      expect(results.map((result) => (result as TransferRejected).problem).toList(), [
+        TransferProblem.module,
+        TransferProblem.version,
+        TransferProblem.table,
+        TransferProblem.column,
+        TransferProblem.constraint,
+      ]);
       expect(db.writers.all.count(), 1);
     });
 

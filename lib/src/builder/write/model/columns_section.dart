@@ -77,7 +77,7 @@ final class ColumnsSection extends ModelSection {
 
   /// Writes the typed columns of the embedded class of [field], each one
   /// nullable when [isOptional], for an object of a row that may be missing.
-  void writeEmbedded(EmbeddedField field, {bool isOptional = false}) {
+  void writeEmbedded({required EmbeddedField field, bool isOptional = false}) {
     final name = _embeddedColumnsName(field: field, isOptional: isOptional);
     code
       ..writeln()

@@ -49,7 +49,7 @@ void main() {
     subscription = notes.notes
         .order(column: (o) => o.id)
         .stream()
-        .listen((rows) => seen.add([for (final row in rows) row.text]));
+        .listen((rows) => seen.add(rows.map((row) => row.text).toList()));
     await pumpEventQueue();
   });
 

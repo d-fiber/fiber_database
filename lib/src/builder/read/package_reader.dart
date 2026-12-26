@@ -138,14 +138,14 @@ final class PackageReader {
         }
       }
     }
-    final queries = <QueriesSpec>[for (final element in queryClasses) const QueryReader().read(element: element)];
+    final queries = queryClasses.map<QueriesSpec>(const QueryReader().read).toList();
     final package = PackageSpec(
       module: module,
       models: models,
       steps: steps,
       views: views,
       queries: queries,
-      seeds: [for (final function in seeds) _seed(function: function, models: models)],
+      seeds: seeds.map((function) => _seed(function: function, models: models)).toList(),
     );
     checkRelations(package);
     checkPackage(package);

@@ -44,11 +44,7 @@ import 'package:sqlite3/common.dart';
 @internal
 TableExport exportTable({required CommonDatabase database, required String table}) {
   final result = database.select('SELECT * FROM ${sqlIdentifier.quote(table)}');
-  return TableExport(
-    table: table,
-    columns: result.columnNames,
-    rows: [for (final row in result.rows) List<Object?>.of(row)],
-  );
+  return TableExport(table: table, columns: result.columnNames, rows: result.rows.map(List<Object?>.of).toList());
 }
 
 /// Writes the rows of [tables] in [database], all or none: the tables of
@@ -89,9 +85,7 @@ TransferResult importTables({
         );
       }
     }
-    if (_brokenRule(table: table, rules: rules[table.table] ?? const []) case final rejected?) {
-      return rejected;
-    }
+    if (_brokenRule(table: table, rules: rules[table.table] ?? const []) case final rejected?) return rejected;
   }
   try {
     return runTransaction(
@@ -167,15 +161,13 @@ bool _isValue(Object? value) =>
 
 Set<String> _columnsOf({required CommonDatabase database, required String table}) {
   if (!sqlIdentifier.isValid(table)) return const {};
-  return {
-    for (final row in database.select('SELECT name FROM pragma_table_info(?)', [table])) row['name'] as String,
-  };
+  return database.select('SELECT name FROM pragma_table_info(?)', [table]).map((row) => row['name'] as String).toSet();
 }
 
 int _insert({required CommonDatabase database, required TableExport table, required bool isMerging}) {
   if (table.rows.isEmpty) return 0;
   final columns = table.columns.map(sqlIdentifier.quote).toList();
-  final update = [for (final column in columns) '$column = excluded.$column'].join(', ');
+  final update = columns.map((column) => '$column = excluded.$column').toList().join(', ');
   final statement = database.prepare(
     'INSERT INTO ${sqlIdentifier.quote(table.table)} (${columns.join(', ')}) '
     'VALUES (${List.filled(columns.length, '?').join(', ')})'

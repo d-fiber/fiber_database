@@ -95,7 +95,7 @@ void main() {
     });
 
     // Assert
-    expect([for (final row in notes.notes.all.get()) row.text], ['outer', 'after']);
+    expect(notes.notes.all.get().map((row) => row.text).toList(), ['outer', 'after']);
   });
 
   test('a rejected write in a transaction can be handled inside it', () {
@@ -115,9 +115,7 @@ void main() {
 
   test('an action that answers a future keeps nothing and is refused', () {
     // Arrange
-    Future<void> action() async {
-      notes.notes.insert(const NoteDraft(text: 'async'));
-    }
+    Future<void> action() async => notes.notes.insert(const NoteDraft(text: 'async'));
 
     // Act
     void run() => notes.transaction(action);

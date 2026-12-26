@@ -50,7 +50,7 @@ void main() {
 
   Novel novel(String title) => novelOf(db: db, writer: writer, title: title);
 
-  List<String> search(String text) => [for (final novel in db.novels.search(text).get()) novel.title];
+  List<String> search(String text) => db.novels.search(text).get().map((novel) => novel.title).toList();
 
   group('the words of the text', () {
     test('an accent typed as a letter and a combining mark finds the same '
@@ -127,25 +127,22 @@ void main() {
 
       // Act
       final results = [
-        for (final text in [
-          '*',
-          '"',
-          '""',
-          '(',
-          ')',
-          ':',
-          '^',
-          '+',
-          '-',
-          'NEAR(',
-          'AND',
-          'OR NOT',
-          '',
-          '   ',
-          '\u0000',
-        ])
-          search(text),
-      ];
+        '*',
+        '"',
+        '""',
+        '(',
+        ')',
+        ':',
+        '^',
+        '+',
+        '-',
+        'NEAR(',
+        'AND',
+        'OR NOT',
+        '',
+        '   ',
+        '\u0000',
+      ].map(search).toList();
 
       // Assert
       expect(results, everyElement(isEmpty));

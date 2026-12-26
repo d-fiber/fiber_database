@@ -41,8 +41,8 @@ final class LinkWriter {
 
   /// The lists of the table, in order.
   final List<ListShape<Object>> lists;
-  late final List<String> _inserts = [for (final list in lists) _insert(list)];
-  late final List<String> _deletes = [for (final list in lists) _delete(list)];
+  late final List<String> _inserts = lists.map(_insert).toList();
+  late final List<String> _deletes = lists.map(_delete).toList();
 
   /// A writer of [lists] through the statements of [statements].
   LinkWriter({required this.statements, required this.lists});
