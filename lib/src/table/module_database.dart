@@ -123,16 +123,28 @@ abstract base class ModuleDatabase with Initializable {
   /// db.isInitialized.value; // true
   /// ```
   ///
-  /// [isInMemory] sets the tables up on a new, empty database in memory, for
-  /// a test: no file and no key of the device is touched. [database] and
-  /// [keys] replace the file and the system key store in a test, and
-  /// [clock] the time the tables read (`@CreatedAt`, `@UpdatedAt`, expiry,
-  /// trash).
+  /// The app calls it with no argument. The arguments are for the code
+  /// that sets the tables up for others, such as the testing helpers of a
+  /// package, a preview or a host that owns its database:
+  ///
+  /// - [isInMemory] sets the tables up on a new, empty database in memory,
+  ///   for a test or a preview: no file and no key of the device is touched.
+  /// - [database] is a database the host opened itself, used in place of
+  ///   the encrypted file of the app.
+  /// - [keys] is the key store of a host that keeps the key itself, in place
+  ///   of the Keychain, the Keystore, DPAPI or libsecret.
+  /// - [clock] is the time the tables read (`@CreatedAt`, `@UpdatedAt`,
+  ///   expiry, trash), for a test that sets the time.
+  ///
+  /// ```dart
+  /// final db = NotesTables();
+  /// await db.initialize(isInMemory: true, clock: () => DateTime.utc(2026));
+  /// ```
   Future<void> initialize({
-    @visibleForTesting bool isInMemory = false,
-    @visibleForTesting CommonDatabase? database,
-    @visibleForTesting DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
-    @visibleForTesting DatabaseClock clock = systemClock,
+    bool isInMemory = false,
+    CommonDatabase? database,
+    DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
+    DatabaseClock clock = systemClock,
   }) => initializing(() async {
     final lease = await Database.openModule(
       module: _module,
