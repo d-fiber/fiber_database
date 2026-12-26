@@ -284,7 +284,7 @@ extension type const Database._(Object _) {
   ///
   /// [clock] replaces the time the tables read, in a test.
   static DatabaseLease lease(DatabaseModule module, {@visibleForTesting DatabaseClock clock = systemClock}) {
-    final connection = _connection ?? (throw NotInitializedError(Database));
+    final connection = _connection ?? (throw NotInitializedError(name: 'Database'));
     ModuleVersions(connection.database).migrate(module);
     return DatabaseLease(module: module, connection: connection, clock: clock);
   }
@@ -295,7 +295,7 @@ extension type const Database._(Object _) {
   /// Throws a [NotInitializedError] while the database is not
   /// open.
   static int versionOf(ModuleName name) {
-    final connection = _connection ?? (throw NotInitializedError(Database));
+    final connection = _connection ?? (throw NotInitializedError(name: 'Database'));
     return ModuleVersions(connection.database).versionOf(name);
   }
 
@@ -428,7 +428,7 @@ extension type const Database._(Object _) {
 
   /// The open database, outside any transaction, for [operation].
   static CommonDatabase _openDatabase(String operation) {
-    final database = (_connection ?? (throw NotInitializedError(Database))).database;
+    final database = (_connection ?? (throw NotInitializedError(name: 'Database'))).database;
     if (!database.autocommit) {
       throw DatabaseBusyError(operation: operation, reason: 'a transaction is open');
     }

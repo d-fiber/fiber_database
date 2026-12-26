@@ -90,7 +90,7 @@ abstract base class ModuleDatabase with Initializable {
   ///
   /// Throws a `NotInitializedError` before [initialize] completes and after
   /// [dispose].
-  DatabaseLease get lease => _lease ?? (throw NotInitializedError(runtimeType));
+  DatabaseLease get lease => _lease ?? (throw NotInitializedError(name: '$runtimeType'));
 
   /// The lease, or `null` before [initialize] and after [dispose], for the
   /// streams that end with it.

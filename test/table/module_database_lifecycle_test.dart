@@ -45,7 +45,16 @@ void main() {
 
     // Assert
     expect(tables.isInitialized.value, isFalse);
-    expect(read, throwsA(isA<NotInitializedError>().having((error) => error.type, 'type', NotesTables)));
+    expect(
+      read,
+      throwsA(
+        isA<NotInitializedError>().having(
+          (error) => error.message,
+          'message',
+          'NotesTables is not initialized: await initialize() first.',
+        ),
+      ),
+    );
     expect(() => tables.lease, throwsA(isA<NotInitializedError>()));
     expect(Database.isInitialized.value, isFalse);
   });
@@ -130,8 +139,17 @@ void main() {
     // Assert
     expect(
       () => lease.database,
-      throwsA(isA<NotInitializedError>().having((error) => error.type, 'type', DatabaseLease)),
+      throwsA(
+        isA<NotInitializedError>().having(
+          (error) => error.message,
+          'message',
+          'DatabaseLease is not initialized: the lease was released; take a new one with Database.open(module:).',
+        ),
+      ),
     );
-    expect(() => Database.lease(NotesTables.module), throwsA(isA<NotInitializedError>()));
+    expect(
+      () => Database.lease(NotesTables.module),
+      throwsA(isA<NotInitializedError>().having((error) => error.name, 'name', 'Database')),
+    );
   });
 }

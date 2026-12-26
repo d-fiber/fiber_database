@@ -18,7 +18,7 @@ dependencies:
   fiber_observable:
     git:
       url: https://github.com/d-fiber/fiber_observable.git
-      ref: af4c810b2c5ce524b6a5b17a8b927d81a7fd2090
+      ref: 0171ec18a00c632c3e324b3e048e469b9566d58d
   flutter:
     sdk: flutter
   flutter_secure_storage: ^11.2.0

@@ -76,7 +76,10 @@ final class DatabaseLease {
   CommonDatabase get database {
     final connection = _connection;
     if (connection == null || connection.isClosed) {
-      throw NotInitializedError(DatabaseLease);
+      throw NotInitializedError(
+        name: 'DatabaseLease',
+        remedy: 'the lease was released; take a new one with Database.open(module:)',
+      );
     }
     return connection.database;
   }
