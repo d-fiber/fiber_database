@@ -30,7 +30,6 @@
 import 'package:fiber_database/src/database/key/database_key.dart';
 import 'package:fiber_database/src/database/key/database_key_store.dart';
 import 'package:fiber_database/src/database/key/key_name.dart';
-import 'package:meta/meta.dart';
 
 /// A key store in memory, for tests.
 ///
@@ -44,7 +43,6 @@ import 'package:meta/meta.dart';
 /// keys.isRefusing = true; // the device refuses every get and save
 /// keys.failingReads = 2; // the next two reads fail, as a Keystore may
 /// ```
-@visibleForTesting
 final class MemoryKeyStore implements DatabaseKeyStore {
   /// The key kept, `null` when there is none.
   DatabaseKey? key;

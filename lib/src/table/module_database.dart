@@ -146,7 +146,7 @@ abstract base class ModuleDatabase with Initializable {
     DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
     DatabaseClock clock = systemClock,
   }) => initializing(() async {
-    final lease = await Database.openModule(
+    final lease = await Database.open(
       module: _module,
       database: isInMemory ? inMemoryDatabase() : database,
       keys: isInMemory ? MemoryKeyStore() : keys,

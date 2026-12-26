@@ -176,13 +176,16 @@ extension type const Database._(Object _) {
   /// }
   /// ```
   ///
-  /// [database] and [keys] replace the file and the system key store in a
-  /// test.
+  /// [database] is a database the host opened itself, used in place of the
+  /// encrypted file of the app, such as one in memory for a test. [keys] is
+  /// the key store of a host that keeps the key itself, or a
+  /// `MemoryKeyStore` in a test, in place of the Keychain, the Keystore,
+  /// DPAPI or libsecret.
   static Future<void> initialize({
     bool isExcludedFromBackup = true,
     bool isRecoveryAllowed = true,
-    @visibleForTesting CommonDatabase? database,
-    @visibleForTesting DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
+    CommonDatabase? database,
+    DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
   }) => _initializing ??= _initialize(
     database: database,
     keys: keys,
@@ -197,8 +200,9 @@ extension type const Database._(Object _) {
   /// call it at the same time; each gets its own lease of the same
   /// database. It throws what [initialize] and [lease] throw.
   ///
-  /// [database] and [keys] replace the file and the system key store in a
-  /// test, and [clock] the time its tables read.
+  /// [database] and [keys] are passed to [initialize]: a database and a key
+  /// store the host owns, or those of a test. [clock] is the time the
+  /// tables of [module] read, for a test that sets the time.
   ///
   /// ```dart
   /// final lease = await Database.open(module: const CartModule());
@@ -209,9 +213,9 @@ extension type const Database._(Object _) {
     required DatabaseModule module,
     bool isExcludedFromBackup = true,
     bool isRecoveryAllowed = true,
-    @visibleForTesting CommonDatabase? database,
-    @visibleForTesting DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
-    @visibleForTesting DatabaseClock clock = systemClock,
+    CommonDatabase? database,
+    DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
+    DatabaseClock clock = systemClock,
   }) async {
     _pendingOpens++;
     try {
@@ -228,17 +232,6 @@ extension type const Database._(Object _) {
       _closeWhenUnused();
     }
   }
-
-  /// A lease of [module], as [open] gives it, for the `initialize` of the
-  /// typed tables, which takes the [database], [keys] and [clock] of a
-  /// test.
-  @internal
-  static Future<DatabaseLease> openModule({
-    required DatabaseModule module,
-    CommonDatabase? database,
-    DatabaseKeyStore keys = const DatabaseKeyStore.secure(),
-    DatabaseClock clock = systemClock,
-  }) => open(module: module, database: database, keys: keys, clock: clock);
 
   /// How many leases are held now.
   @visibleForTesting
@@ -282,8 +275,9 @@ extension type const Database._(Object _) {
   /// [module], and a [DatabaseTransactionOpenError] when a migration is due
   /// while a transaction is open.
   ///
-  /// [clock] replaces the time the tables read, in a test.
-  static DatabaseLease lease(DatabaseModule module, {@visibleForTesting DatabaseClock clock = systemClock}) {
+  /// [clock] is the time the tables of [module] read, for a test that sets
+  /// the time.
+  static DatabaseLease lease(DatabaseModule module, {DatabaseClock clock = systemClock}) {
     final connection = _connection ?? (throw NotInitializedError(name: 'Database'));
     ModuleVersions(connection.database).migrate(module);
     return DatabaseLease(module: module, connection: connection, clock: clock);
