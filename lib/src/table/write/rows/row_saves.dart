@@ -29,40 +29,26 @@
 
 import 'package:fiber_database/src/devtools/query_log.dart';
 import 'package:fiber_database/src/error/database_setup_error.dart';
-import 'package:fiber_database/src/table/client/table_client_base.dart';
-import 'package:fiber_database/src/table/field/field.dart';
 import 'package:fiber_database/src/table/field/where.dart';
 import 'package:fiber_database/src/table/row/row_values.dart';
-import 'package:fiber_database/src/table/table_session.dart';
 import 'package:fiber_database/src/table/write/result/rule_broken_exception.dart';
 import 'package:fiber_database/src/table/write/result/stale_write_exception.dart';
 import 'package:fiber_database/src/table/write/result/violation.dart';
 import 'package:fiber_database/src/table/write/result/write_conflict.dart';
 import 'package:fiber_database/src/table/write/result/write_result.dart';
+import 'package:fiber_database/src/table/write/rows/row_writes_base.dart';
 import 'package:fiber_database/src/table/write/updates.dart';
+import 'package:meta/meta.dart';
 import 'package:sqlite3/common.dart';
 
-/// Picks the columns of a unique index of a table, the business key an
-/// `upsertBy` finds the row to replace by, such as `(b) => [b.isbn]`.
-typedef UniquePick<W extends Where<W>> = List<TableField<Object>> Function(W o);
-
-/// The upserts of a `TableClient`: write a row, or replace the one already
-/// there with the same key or the same business key.
-base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, U extends Updates<U>, D extends Object>
-    on TableClientBase<T, K, W, U, D> {
-  /// The typed columns [UniquePick] picks from.
-  late final W _conflictColumns = shape.where(TableSession.alias);
-
-  /// Writes [row], with its lists, replacing the row with the same key
-  /// when there is one, and returns the row as stored.
-  ///
-  /// A row with a `@Version` replaces the stored row only when it holds its
-  /// version, else the write is [Rejected] with `WriteConflict.stale`.
-  WriteResult<T> upsert(T row) => upsertAll([row]).map((rows) => rows.single);
-
+/// The saves of a table: write a row, or replace the one already there
+/// with the same key or the same values in a unique group of columns.
+@internal
+base mixin RowSaves<T extends Object, K extends Object, W extends Where<W>, U extends Updates<U>, D extends Object>
+    on RowWritesBase<T, K, W, U, D> {
   /// Writes [rows], each one replacing the row with the same key, all or
   /// none, and returns the rows as stored.
-  WriteResult<List<T>> upsertAll(List<T> rows) {
+  WriteResult<List<T>> save(List<T> rows) {
     if (rows.isEmpty) return const Written([]);
     session.maintain();
     final now = session.owner.now();
@@ -76,10 +62,10 @@ base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, 
     return session.capture(
       write: () => writeBatch(
         count: rows.length,
-        sql: session.writes.upsert,
+        sql: session.writes.save,
         write: (statement, index) {
           final value = rows[index];
-          final row = RowValues(_upserted(statement: statement, values: values[index]));
+          final row = RowValues(_saved(statement: statement, values: values[index]));
           final stored = shape.stored(row, value);
           if (shape.writeLists case final lists?) {
             session.links.write(
@@ -95,11 +81,11 @@ base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, 
     );
   }
 
-  /// Upserts [values] with [statement], and returns the row stored.
+  /// Saves [values] with [statement], and returns the row stored.
   ///
   /// Throws a [StaleWriteException] when the row stored holds another
   /// version.
-  List<Object?> _upserted({required CommonPreparedStatement statement, required List<Object?> values}) {
+  List<Object?> _saved({required CommonPreparedStatement statement, required List<Object?> values}) {
     final plan = session.plan;
     if (plan.isRowKnownOnUpsert) {
       statement.execute(values);
@@ -113,38 +99,12 @@ base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, 
   }
 
   /// Writes [draft] as a new row, or over the row that holds the same
-  /// values in the columns [onConflict] picks, and returns the row as
-  /// stored.
+  /// values in the conflict group at [group], and returns the row as
+  /// stored: with [onUpdate], only the values it writes change on the row
+  /// already there.
   ///
-  /// Use it when a row is known by something other than its key, such as
-  /// the ISBN of a book synced from a server. [onConflict] picks a
-  /// `@Unique` field, a group of `@Table(unique: ...)` or the key.
-  ///
-  /// Without [onUpdate], the row it replaces keeps its key and its
-  /// `@CreatedAt`, and takes every other value of [draft].
-  /// With [onUpdate], it keeps every value but those [onUpdate] writes,
-  /// such as a counter added to; [mergeBy] does the same when the stored
-  /// row is not needed. In both cases the lists of [draft] replace the
-  /// lists of the row, in the same transaction, and a row deleted by a soft
-  /// delete or expired is written again as a live row.
-  ///
-  /// ```dart
-  /// db.books.upsertBy(
-  ///   draft: BookDraft(isbn: isbn, title: title),
-  ///   onConflict: (b) => [b.isbn],
-  /// );
-  /// db.cells.upsertBy(
-  ///   draft: Cell(screen: screen, cell: cell, taps: 1),
-  ///   onConflict: (c) => [c.screen, c.cell],
-  ///   onUpdate: (u) => u.incrementTaps(1),
-  /// );
-  /// ```
-  ///
-  /// Throws a [DatabaseNotUniqueError] when no unique index of the table
-  /// covers exactly these columns, and a [DatabaseEmptyUpdateError] when
-  /// [onUpdate] sets nothing.
-  WriteResult<T> upsertBy({required D draft, required UniquePick<W> onConflict, UpdateValues<U>? onUpdate}) {
-    final group = _conflictGroup(onConflict);
+  /// Throws a [DatabaseEmptyUpdateError] when [onUpdate] sets nothing.
+  WriteResult<T> saveUnique({required D draft, required int group, UpdateValues<U>? onUpdate}) {
     final updates = onUpdate == null ? null : _updatesOf(onUpdate);
     final inserted = insertValuesOf(draft);
     if (_upsertViolation(values: inserted, updates: updates) case final violation?) {
@@ -155,7 +115,7 @@ base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, 
         : session.plan.upsertUpdatingParameters(values: inserted, updates: updates);
     final writes = session.writes;
     final sql = updates == null
-        ? writes.upsertBy(group)
+        ? writes.uniqueSave(group)
         : writes.upsertUpdating(group: group, isReturning: true).of(updates);
     final checked = updates == null ? const <String>[] : session.plan.ruledColumnsOf(updates.added);
     T write() {
@@ -173,7 +133,7 @@ base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, 
       if (shape.writeDraftLists case final lists?) {
         session.links.write(owner: shape.encodeKey(shape.keyOf(stored)).single, items: lists(draft), isReplacing: true);
       }
-      return updates == null ? stored : find(shape.keyOf(stored)) ?? stored;
+      return updates == null ? stored : read(shape.keyOf(stored)) ?? stored;
     }
 
     return session.capture(
@@ -183,46 +143,31 @@ base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, 
   }
 
   /// Writes [draft] as a new row, or writes what [onUpdate] writes over
-  /// the row that holds the same values in the columns [onConflict] picks,
-  /// and returns how many rows it wrote, 1.
+  /// the row that holds the same values in the conflict group at [group],
+  /// and returns how many rows it wrote, 1. The lists of [draft] are not
+  /// written.
   ///
-  /// Use it for a counter written often, such as taps on a screen, whose
-  /// stored row the caller does not need: it is cheaper than [upsertBy].
-  /// The lists of [draft] are not written.
-  ///
-  /// ```dart
-  /// db.cells.mergeBy(
-  ///   draft: Cell(screen: screen, cell: cell, taps: 1),
-  ///   onConflict: (c) => [c.screen, c.cell],
-  ///   onUpdate: (u) => u.incrementTaps(1),
-  /// );
-  /// ```
-  ///
-  /// Throws a [DatabaseNotUniqueError] when no unique index of the table
-  /// covers exactly these columns, and a [DatabaseEmptyUpdateError] when
-  /// [onUpdate] sets nothing.
-  WriteResult<int> mergeBy({required D draft, required UniquePick<W> onConflict, required UpdateValues<U> onUpdate}) {
-    final group = _conflictGroup(onConflict);
-    return withUpdates(
-      values: onUpdate,
-      write: (updates) {
-        final inserted = insertValuesOf(draft);
-        if (_upsertViolation(values: inserted, updates: updates) case final violation?) {
-          return Rejected(table: name, conflict: WriteConflict.invalid, violation: violation);
-        }
-        final sql = session.writes.upsertUpdating(group: group, isReturning: false).of(updates);
-        final parameters = session.plan.upsertUpdatingParameters(values: inserted, updates: updates);
-        return session.capture(
-          write: () => session.checkedWrite(
-            checked: session.plan.ruledColumnsOf(updates.added),
-            execute: () => session.runKept(sql: sql, parameters: parameters),
-            select: () => session.selectKept(sql: sql, parameters: parameters),
-          ),
-          changed: changesAnyRow,
-        );
-      },
-    );
-  }
+  /// Throws a [DatabaseEmptyUpdateError] when [onUpdate] sets nothing.
+  WriteResult<int> mergeUnique({required D draft, required int group, required UpdateValues<U> onUpdate}) =>
+      withUpdates(
+        values: onUpdate,
+        write: (updates) {
+          final inserted = insertValuesOf(draft);
+          if (_upsertViolation(values: inserted, updates: updates) case final violation?) {
+            return Rejected(table: name, conflict: WriteConflict.invalid, violation: violation);
+          }
+          final sql = session.writes.upsertUpdating(group: group, isReturning: false).of(updates);
+          final parameters = session.plan.upsertUpdatingParameters(values: inserted, updates: updates);
+          return session.capture(
+            write: () => session.checkedWrite(
+              checked: session.plan.ruledColumnsOf(updates.added),
+              execute: () => session.runKept(sql: sql, parameters: parameters),
+              select: () => session.selectKept(sql: sql, parameters: parameters),
+            ),
+            changed: changesAnyRow,
+          );
+        },
+      );
 
   /// The typed update [values] writes.
   ///
@@ -241,23 +186,5 @@ base mixin TableUpserts<T extends Object, K extends Object, W extends Where<W>, 
     final plan = session.plan;
     return plan.check(values: values, columns: plan.insertColumns) ??
         (updates == null ? null : plan.checkUpdates(updates));
-  }
-
-  /// The index of the conflict group of the columns [onConflict] picks.
-  int _conflictGroup(UniquePick<W> onConflict) {
-    final fields = onConflict(_conflictColumns);
-    final groups = session.writes.conflictGroups;
-    for (var index = 0; index < groups.length; index++) {
-      if (_covers(group: groups[index], fields: fields)) return index;
-    }
-    throw DatabaseNotUniqueError(table: name, columns: [for (final field in fields) field.column.name]);
-  }
-
-  static bool _covers({required List<String> group, required List<TableField<Object>> fields}) {
-    if (group.length != fields.length) return false;
-    for (final field in fields) {
-      if (!group.contains(field.column.name)) return false;
-    }
-    return true;
   }
 }

@@ -562,11 +562,13 @@ import 'note.dart';
 Future<void> use(NotesTables db) async {
   final draft = NoteDraft(title: 'a', parent: null);
   final note = db.notes.insert(draft).orThrow();
-  db.notes.upsertBy(draft: draft, onConflict: (o) => [o.title]);
+  db.notes.unique((o) => [o.title]).save(draft);
   db.notes.search('a').limit(1).get();
   db.notes.notesAsParentOf(note).get();
   db.notes.all.including((o) => o.notesAsParent).get();
-  note.parent?.load(db);
+  note.parent?.get(db);
+  db.notes.key(note.id).restore();
+  db.notes.key(note.id).purge();
   note.copyWith(parent: () => null);
   db.notes.groupBy((o) => o.stars).count().get();
   db.notes.all.page(const TablePageRequest(size: 2));

@@ -63,7 +63,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -251,7 +251,7 @@ void main() {
   test('the data survives closing and opening the file again', () async {
     // Arrange
     database.execute("INSERT INTO data_values (text) VALUES ('kept')");
-    leases.releaseAll();
+    leases.release();
 
     // Act
     final lease = await leases.open(module: _dataModule(), database: await folder.open());

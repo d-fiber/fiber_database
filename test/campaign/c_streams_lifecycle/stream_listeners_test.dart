@@ -48,10 +48,10 @@ void main() {
     notes = await openNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('listeners', () {
-    test('ten thousand listens and cancels leave no watcher behind', () async {
+    test('ten thousand listens and cancels leave no listener behind', () async {
       // Arrange
       final changes = TableChanges.of(notes.database);
       final stream = notes.notes.all.stream();
@@ -65,12 +65,12 @@ void main() {
       await pumpEventQueue();
 
       // Assert
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
       expect(notes.lease.releaseCallbacks, 1);
     });
 
     test('ten thousand listens cancelled at once, in the same turn, leave '
-        'no watcher behind', () async {
+        'no listener behind', () async {
       // Arrange
       final changes = TableChanges.of(notes.database);
       final subscriptions = [for (var index = 0; index < 10000; index++) notes.notes.all.stream().listen((_) {})];
@@ -79,7 +79,7 @@ void main() {
       await Future.wait([for (final subscription in subscriptions) subscription.cancel()]);
 
       // Assert
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
       expect(notes.lease.releaseCallbacks, 1);
     });
 
@@ -345,7 +345,7 @@ void main() {
 
       // Assert
       expect(errors.single, isA<DatabaseUnknownValueError>());
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
     });
   });
 

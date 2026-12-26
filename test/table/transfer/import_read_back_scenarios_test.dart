@@ -61,7 +61,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('an import of an enum index the enum does not have is refused, and the rows stay as they were', () async {
     // Arrange
@@ -104,7 +104,7 @@ void main() {
   test('an export imported again keeps every row', () async {
     // Arrange
     final notes = await openNotes(leases: leases);
-    notes.notes.insertAll([for (var index = 0; index < 20; index++) NoteDraft(text: 'note $index')]).orThrow();
+    notes.notes.all.insert([for (var index = 0; index < 20; index++) NoteDraft(text: 'note $index')]).orThrow();
     final backup = notes.exportJson();
 
     // Act

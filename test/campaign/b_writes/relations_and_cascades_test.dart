@@ -49,7 +49,7 @@ void main() {
     db = await openLedger(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   Account ghost() =>
       Account(id: 404, handle: 'ghost', version: 1, createdAt: DateTime.utc(2000), updatedAt: DateTime.utc(2000));
@@ -114,7 +114,7 @@ void main() {
 
       // Assert
       expect((result as Rejected).conflict, WriteConflict.foreignKey);
-      expect(db.posts.find(post.id)!.author.id, ann.id);
+      expect(db.posts.key(post.id).get()!.author.id, ann.id);
     });
   });
 
@@ -131,7 +131,7 @@ void main() {
       db.posts.update(Post(id: post.id, author: ann, body: 'p', topics: [b, a, b])).orThrow();
 
       // Assert
-      expect([for (final topic in db.posts.find(post.id)!.topics) topic.name], ['b', 'a', 'b']);
+      expect([for (final topic in db.posts.key(post.id).get()!.topics) topic.name], ['b', 'a', 'b']);
       expect(rowsIn(db: db, table: 'ledger_posts_topics'), 3);
     });
 
@@ -143,9 +143,9 @@ void main() {
       final post = postOf(db: db, author: ann, body: 'p', topics: [topic]);
 
       // Act
-      final refused = db.topics.delete(topic);
+      final refused = db.topics.key(topic.id).delete();
       db.posts.update(Post(id: post.id, author: ann, body: 'p')).orThrow();
-      final accepted = db.topics.delete(topic);
+      final accepted = db.topics.key(topic.id).delete();
 
       // Assert
       expect((refused as Rejected).conflict, WriteConflict.foreignKey);
@@ -201,13 +201,13 @@ void main() {
       db.comments.insert(CommentDraft(post: post, text: 'r', replyTo: comment.ref)).orThrow();
 
       // Act
-      final deleted = db.posts.delete(post);
+      final deleted = db.posts.key(post.id).delete();
 
       // Assert
       expect(deleted.orThrow(), 1);
       expect(rowsIn(db: db, table: 'ledger_comments'), 0);
       expect(rowsIn(db: db, table: 'ledger_posts_topics'), 0);
-      expect(db.accounts.find(ann.id)!.pinned, isNull);
+      expect(db.accounts.key(ann.id).get()!.pinned, isNull);
     });
 
     test('a deleted comment empties the replyTo of its answers', () {
@@ -218,10 +218,10 @@ void main() {
       final answer = db.comments.insert(CommentDraft(post: post, text: 'r', replyTo: comment.ref)).orThrow();
 
       // Act
-      db.comments.delete(comment).orThrow();
+      db.comments.key(comment.id).delete().orThrow();
 
       // Assert
-      expect(db.comments.find(answer.id)!.replyTo, isNull);
+      expect(db.comments.key(answer.id).get()!.replyTo, isNull);
     });
 
     test('an account that pins its own post, purged, takes the post with '
@@ -232,7 +232,7 @@ void main() {
       db.accounts.update(ann.copyWith(pinned: () => post.ref)).orThrow();
 
       // Act
-      final purged = db.accounts.purge(ann.id);
+      final purged = db.accounts.key(ann.id).purge();
 
       // Assert
       expect(purged.orThrow(), 1);
@@ -248,12 +248,12 @@ void main() {
       postOf(db: db, author: ann, body: 'p', topics: [topic]);
 
       // Act
-      final purged = db.accounts.purge(ann.id);
+      final purged = db.accounts.key(ann.id).purge();
 
       // Assert
       expect(purged.orThrow(), 1);
       expect(rowsIn(db: db, table: 'ledger_posts_topics'), 0);
-      expect(db.topics.find(topic.id), isNotNull);
+      expect(db.topics.key(topic.id).get(), isNotNull);
     });
   });
 
@@ -270,7 +270,7 @@ void main() {
       }
 
       // Act
-      final deleted = stress.nodes.deleteEach(const ['n0']);
+      final deleted = stress.nodes.keys(const ['n0']).delete();
 
       // Assert
       expect(deleted.orThrow(), 1);
@@ -288,12 +288,12 @@ void main() {
       final loose = stress.leafs.insert(const LeafDraft(nodeId: 'n10')).orThrow();
 
       // Act
-      final deleted = stress.nodes.deleteEach(const ['n0']);
+      final deleted = stress.nodes.keys(const ['n0']).delete();
 
       // Assert
       expect((deleted as Rejected).conflict, WriteConflict.foreignKey);
       expect(stress.nodes.all.count(), 50);
-      expect(stress.leafs.find(loose.id)!.nodeId, 'n10');
+      expect(stress.leafs.key(loose.id).get()!.nodeId, 'n10');
     });
 
     test('a node made its own parent is stored, and deleted alone', () {
@@ -301,7 +301,7 @@ void main() {
       stress.nodes.insert(const Node(id: 'self', parentId: 'self')).orThrow();
 
       // Act
-      final deleted = stress.nodes.deleteEach(const ['self']);
+      final deleted = stress.nodes.keys(const ['self']).delete();
 
       // Assert
       expect(deleted.orThrow(), 1);
@@ -317,7 +317,7 @@ void main() {
       });
 
       // Act
-      final deleted = stress.nodes.deleteEach(const ['a']);
+      final deleted = stress.nodes.keys(const ['a']).delete();
 
       // Assert
       expect(deleted.orThrow(), 1);

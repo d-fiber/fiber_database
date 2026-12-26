@@ -191,7 +191,7 @@ void _keepRecent(File file) {
 Future<DatabaseKey?> _read({required DatabaseKeyStore keys, required List<Duration> retryDelays}) async {
   for (var attempt = 0; ; attempt++) {
     try {
-      return await keys.read();
+      return await keys.get();
     } on Object catch (error) {
       if (attempt >= retryDelays.length) {
         throw DatabaseKeyUnavailableError(error);
@@ -203,7 +203,7 @@ Future<DatabaseKey?> _read({required DatabaseKeyStore keys, required List<Durati
 
 Future<void> _write({required DatabaseKeyStore keys, required DatabaseKey key}) async {
   try {
-    await keys.write(key);
+    await keys.save(key);
   } on Object catch (error) {
     throw DatabaseKeyUnavailableError(error);
   }

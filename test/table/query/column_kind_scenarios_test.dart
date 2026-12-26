@@ -47,11 +47,11 @@ void main() {
     stress = await openStress(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   List<int> ids(List<Measure> rows) => [for (final row in rows) row.id];
 
-  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.insertAll(drafts).orThrow());
+  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.all.insert(drafts).orThrow());
 
   group('three-valued logic', () {
     test('neq keeps the rows that hold null, as != does in Dart', () {

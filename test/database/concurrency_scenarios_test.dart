@@ -82,7 +82,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -101,15 +101,15 @@ void main() {
     final exited = ReceivePort();
     final isolate = await lockFromOtherIsolate(const Duration(milliseconds: 400));
     isolate.addOnExitListener(exited.sendPort);
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     lease.database.execute("INSERT INTO notes_pages VALUES ('this isolate')");
-    watch.stop();
+    stopwatch.stop();
     await exited.first;
 
     // Assert
-    expect(watch.elapsed, greaterThan(const Duration(milliseconds: 200)));
+    expect(stopwatch.elapsed, greaterThan(const Duration(milliseconds: 200)));
     expect(countRows(database: lease.database, table: 'notes_pages'), 2);
   });
 
@@ -118,16 +118,16 @@ void main() {
     final exited = ReceivePort();
     final isolate = await lockFromOtherIsolate(const Duration(milliseconds: 400));
     isolate.addOnExitListener(exited.sendPort);
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     final rows = countRows(database: lease.database, table: 'notes_pages');
-    watch.stop();
+    stopwatch.stop();
     await exited.first;
 
     // Assert
     expect(rows, 0);
-    expect(watch.elapsed, lessThan(const Duration(milliseconds: 200)));
+    expect(stopwatch.elapsed, lessThan(const Duration(milliseconds: 200)));
   });
 
   test('the file is in write-ahead log mode', () {

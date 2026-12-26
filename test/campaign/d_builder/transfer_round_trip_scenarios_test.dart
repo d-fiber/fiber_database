@@ -59,7 +59,7 @@ void main() {
   late LeaseTracker leases;
 
   setUp(() => leases = LeaseTracker());
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   void fillStress(StressTables db) {
     const largest = 9223372036854775807;
@@ -129,7 +129,7 @@ void main() {
       final source = await openStress(leases: leases);
       fillStress(source);
       final export = _throughText(source.exportJson());
-      leases.releaseAll();
+      leases.release();
       final target = await openStress(leases: leases);
 
       // Act
@@ -151,7 +151,7 @@ void main() {
           'list': [1, 'two', null],
         },
       });
-      expect(target.nodes.find('child')?.parentId, 'root');
+      expect(target.nodes.key('child').get()?.parentId, 'root');
     });
 
     test('keeps the embedded objects, the related rows and the order of '
@@ -161,7 +161,7 @@ void main() {
       seed.db.books.update(seed.miserables.copyWith(tags: [seed.classic, seed.novel, seed.classic]));
       final export = _throughText(seed.db.exportJson());
       final before = seed.db.books.all.order(column: (b) => b.id).get();
-      leases.releaseAll();
+      leases.release();
       final target = await openLibrary(leases: leases);
 
       // Act
@@ -187,7 +187,7 @@ void main() {
       // Arrange
       final empty = await openLibrary(leases: leases);
       final backup = empty.exportJson();
-      leases.releaseAll();
+      leases.release();
       final seed = await LibrarySeed.open(leases);
 
       // Act
@@ -267,18 +267,18 @@ void main() {
         );
       }
     });
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     final text = db.exportJson().encode();
     final back = ModuleExport.fromJson(jsonDecode(text) as Map<String, Object?>);
     final result = db.importJson(back);
-    watch.stop();
+    stopwatch.stop();
 
     // Assert
     expect(result, isA<Transferred>());
     expect(text.length, lessThan(2500000));
     expect(text.length / 10000, lessThan(250));
-    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 3)));
   });
 }

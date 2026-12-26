@@ -44,7 +44,7 @@ void main() {
     notes = await openNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   Stream<List<String>> texts() =>
       notes.notes.order(column: (o) => o.id).stream().map((rows) => [for (final row in rows) row.text]);
@@ -170,7 +170,7 @@ void main() {
 
     test('a write before any listener is never announced later', () async {
       // Arrange
-      notes.notes.insert(const NoteDraft(text: 'unwatched'));
+      notes.notes.insert(const NoteDraft(text: 'unfollowed'));
       var reads = 0;
 
       // Act

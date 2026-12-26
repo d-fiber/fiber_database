@@ -45,7 +45,7 @@ void main() {
     db = await openLedger(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   void expectInvalid(WriteResult<Object?> result, String field) {
     expect(result, isA<Rejected<Object?>>());
@@ -55,19 +55,19 @@ void main() {
   }
 
   group('a value out of range is refused by every write', () {
-    test('insert, insertAll, update, upsert and upsertAll', () {
+    test('insert, all.insert, update, save and all.save', () {
       // Arrange
       final stored = accountOf(db: db, handle: 'ann');
 
       // Act
       final inserted = db.accounts.insert(const AccountDraft(handle: 'bob', credits: 11));
-      final insertedAll = db.accounts.insertAll(const [
+      final insertedAll = db.accounts.all.insert(const [
         AccountDraft(handle: 'cid'),
         AccountDraft(handle: 'dan', credits: -1),
       ]);
       final updated = db.accounts.update(stored.copyWith(credits: 99));
-      final upserted = db.accounts.upsert(stored.copyWith(credits: 11));
-      final upsertedAll = db.accounts.upsertAll([stored.copyWith(credits: 11)]);
+      final upserted = db.accounts.save(stored.copyWith(credits: 11));
+      final upsertedAll = db.accounts.all.save([stored.copyWith(credits: 11)]);
 
       // Assert
       expectInvalid(inserted, 'credits');
@@ -76,31 +76,24 @@ void main() {
       expectInvalid(upserted, 'credits');
       expectInvalid(upsertedAll, 'credits');
       expect(db.accounts.all.count(), 1);
-      expect(db.accounts.find(stored.id)!.credits, 0);
+      expect(db.accounts.key(stored.id).get()!.credits, 0);
     });
 
-    test('a value set by updateByKey, a query update, upsertBy and '
-        'mergeBy', () {
+    test('a value set by key().update, a query update, unique().save and '
+        'unique().merge', () {
       // Arrange
       final stored = accountOf(db: db, handle: 'ann');
 
       // Act
-      final byKey = db.accounts.updateByKey(key: stored.id, values: (o) => o.credits(11));
+      final byKey = db.accounts.key(stored.id).update((o) => o.credits(11));
       final byQuery = db.accounts.where((o) => o.id.eq(stored.id)).update((o) => o.credits(11));
-      final upsertedBy = db.accounts.upsertBy(
-        draft: const AccountDraft(handle: 'ann', credits: 11),
-        onConflict: (o) => [o.handle],
-      );
-      final upsertedByUpdate = db.accounts.upsertBy(
-        draft: const AccountDraft(handle: 'ann'),
-        onConflict: (o) => [o.handle],
-        onUpdate: (o) => o.credits(11),
-      );
-      final merged = db.accounts.mergeBy(
-        draft: const AccountDraft(handle: 'ann'),
-        onConflict: (o) => [o.handle],
-        onUpdate: (o) => o.credits(-3),
-      );
+      final upsertedBy = db.accounts.unique((o) => [o.handle]).save(const AccountDraft(handle: 'ann', credits: 11));
+      final upsertedByUpdate = db.accounts
+          .unique((o) => [o.handle])
+          .save(const AccountDraft(handle: 'ann'), onUpdate: (o) => o.credits(11));
+      final merged = db.accounts
+          .unique((o) => [o.handle])
+          .merge(const AccountDraft(handle: 'ann'), onUpdate: (o) => o.credits(-3));
 
       // Assert
       expectInvalid(byKey, 'credits');
@@ -108,7 +101,7 @@ void main() {
       expectInvalid(upsertedBy, 'credits');
       expectInvalid(upsertedByUpdate, 'credits');
       expectInvalid(merged, 'credits');
-      expect(db.accounts.find(stored.id)!.credits, 0);
+      expect(db.accounts.key(stored.id).get()!.credits, 0);
     });
 
     test('a value set then added to is checked as the sum', () {
@@ -116,25 +109,25 @@ void main() {
       final stored = accountOf(db: db, handle: 'ann');
 
       // Act
-      final result = db.accounts.updateByKey(key: stored.id, values: (o) => o.credits(9)..incrementCredits(2));
+      final result = db.accounts.key(stored.id).update((o) => o.credits(9)..incrementCredits(2));
 
       // Assert
       expectInvalid(result, 'credits');
-      expect(db.accounts.find(stored.id)!.credits, 0);
+      expect(db.accounts.key(stored.id).get()!.credits, 0);
     });
   });
 
   group('an addition that would leave the range is refused', () {
-    test('by updateByKey, and the row keeps its value', () {
+    test('by key().update, and the row keeps its value', () {
       // Arrange
       final stored = accountOf(db: db, handle: 'ann', credits: 9);
 
       // Act
-      final result = db.accounts.updateByKey(key: stored.id, values: (o) => o.incrementCredits(5));
+      final result = db.accounts.key(stored.id).update((o) => o.incrementCredits(5));
 
       // Assert
       expectInvalid(result, 'credits');
-      expect(db.accounts.find(stored.id)!.credits, 9);
+      expect(db.accounts.key(stored.id).get()!.credits, 9);
     });
 
     test('by a query update, which keeps every row when one would break '
@@ -148,8 +141,8 @@ void main() {
 
       // Assert
       expectInvalid(result, 'credits');
-      expect(db.accounts.find(low.id)!.credits, 1);
-      expect(db.accounts.find(high.id)!.credits, 8);
+      expect(db.accounts.key(low.id).get()!.credits, 1);
+      expect(db.accounts.key(high.id).get()!.credits, 8);
     });
 
     test('by a query update that stays in range, which writes', () {
@@ -161,30 +154,22 @@ void main() {
 
       // Assert
       expect(result.orThrow(), 1);
-      expect(db.accounts.find(low.id)!.credits, 0);
+      expect(db.accounts.key(low.id).get()!.credits, 0);
     });
 
-    test('by upsertBy and mergeBy on a conflict', () {
+    test('by unique().save and unique().merge on a conflict', () {
       // Arrange
       db.slots.insert(Slot(device: 'a', slot: 1, level: 99, updatedAt: DateTime.utc(2000)));
       final key = Slot(device: 'a', slot: 1, updatedAt: DateTime.utc(2000));
 
       // Act
-      final merged = db.slots.mergeBy(
-        draft: key,
-        onConflict: (o) => [o.device, o.slot],
-        onUpdate: (o) => o.incrementLevel(2),
-      );
-      final upserted = db.slots.upsertBy(
-        draft: key,
-        onConflict: (o) => [o.device, o.slot],
-        onUpdate: (o) => o.incrementLevel(2),
-      );
+      final merged = db.slots.unique((o) => [o.device, o.slot]).merge(key, onUpdate: (o) => o.incrementLevel(2));
+      final upserted = db.slots.unique((o) => [o.device, o.slot]).save(key, onUpdate: (o) => o.incrementLevel(2));
 
       // Assert
       expectInvalid(merged, 'level');
       expectInvalid(upserted, 'level');
-      expect(db.slots.find(const SlotKey(device: 'a', slot: 1))!.level, 99);
+      expect(db.slots.key(const SlotKey(device: 'a', slot: 1)).get()!.level, 99);
     });
 
     test('an addition in range on a conflict writes and keeps counting', () {
@@ -193,13 +178,11 @@ void main() {
 
       // Act
       for (var index = 0; index < 3; index++) {
-        db.slots
-            .mergeBy(draft: key, onConflict: (o) => [o.device, o.slot], onUpdate: (o) => o.incrementLevel(10))
-            .orThrow();
+        db.slots.unique((o) => [o.device, o.slot]).merge(key, onUpdate: (o) => o.incrementLevel(10)).orThrow();
       }
 
       // Assert
-      expect(db.slots.find(const SlotKey(device: 'a', slot: 1))!.level, 20);
+      expect(db.slots.key(const SlotKey(device: 'a', slot: 1)).get()!.level, 20);
     });
   });
 
@@ -268,11 +251,11 @@ void main() {
 
       // Act
       db.accounts.update(stored.copyWith(credits: 50));
-      db.accounts.updateByKey(key: stored.id, values: (o) => o.credits(50));
+      db.accounts.key(stored.id).update((o) => o.credits(50));
       final next = accountOf(db: db, handle: 'bob');
 
       // Assert
-      final read = db.accounts.find(stored.id)!;
+      final read = db.accounts.key(stored.id).get()!;
       expect(read.version, 1);
       expect(read.updatedAt, stored.updatedAt);
       expect(next.id, stored.id + 1);
@@ -299,7 +282,7 @@ void main() {
       expect(rejected.row, 0);
       expect(rejected.violation?.field, const FieldName('credits'));
       expect(rejected.detail, contains('row 0 of ledger_accounts'));
-      expect(db.accounts.find(stored.id)!.credits, 1);
+      expect(db.accounts.key(stored.id).get()!.credits, 1);
     });
 
     test('the import of one table checks its rules too', () {

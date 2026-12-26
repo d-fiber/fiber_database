@@ -47,7 +47,7 @@ void main() {
     db = await openLedger(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   List<String> handles() => [for (final account in db.accounts.order(column: (o) => o.id).get()) account.handle];
 
@@ -200,7 +200,7 @@ void main() {
       // Act and assert
       expect(() => db.accounts.insert(const AccountDraft(handle: 'b')), throwsA(isA<DatabaseLeaseReleasedError>()));
       expect(() => db.accounts.update(ann), throwsA(isA<DatabaseLeaseReleasedError>()));
-      expect(() => db.accounts.deleteEach([ann.id]), throwsA(isA<DatabaseLeaseReleasedError>()));
+      expect(() => db.accounts.keys([ann.id]).delete(), throwsA(isA<DatabaseLeaseReleasedError>()));
       expect(() => db.transaction(() => 1), throwsA(isA<DatabaseLeaseReleasedError>()));
     });
   });
@@ -261,9 +261,9 @@ void main() {
       // Act
       expect(
         () => db.transaction(() {
-          db.posts.delete(post).orThrow();
+          db.posts.key(post.id).delete().orThrow();
           postOf(db: db, author: ann, body: 'yak', topics: [topic, topic]);
-          db.accounts.delete(ann).orThrow();
+          db.accounts.key(ann.id).delete().orThrow();
           accountOf(db: db, handle: 'tmp');
           throw const _Undo('undo');
         }),
@@ -275,7 +275,7 @@ void main() {
       expect(db.posts.search('zebra').get().single.id, post.id);
       expect(db.posts.search('yak').get(), isEmpty);
       expect(rowsIn(db: db, table: 'ledger_posts_topics'), 1);
-      expect(db.accounts.find(ann.id), isNotNull);
+      expect(db.accounts.key(ann.id).get(), isNotNull);
       expect(next.id, ann.id + 1);
     });
 

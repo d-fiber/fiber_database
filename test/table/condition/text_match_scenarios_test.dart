@@ -68,7 +68,7 @@ void main() {
     notes = await openNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   List<String> texts(FilteredQuery<Note, NoteWhere, NoteUpdates> query) =>
       [for (final note in query.get()) note.text]..sort();
@@ -133,7 +133,7 @@ void main() {
       test('finds the text ${text.codeUnits} that isIn of that one value finds', () {
         // Arrange
         final values = [text, for (var index = 0; index < 120; index++) 'note $index'];
-        notes.notes.insertAll([for (final value in values) NoteDraft(text: value)]).orThrow();
+        notes.notes.all.insert([for (final value in values) NoteDraft(text: value)]).orThrow();
         final alone = notes.notes.where((o) => o.text.isIn([text])).count();
 
         // Act
@@ -152,7 +152,7 @@ void main() {
       while (stored.length < 300) {
         stored.add(_textOf(random: random, length: 6) + (random.nextInt(10) == 0 ? String.fromCharCode(0xd800) : ''));
       }
-      notes.notes.insertAll([for (final text in stored) NoteDraft(text: text)]).orThrow();
+      notes.notes.all.insert([for (final text in stored) NoteDraft(text: text)]).orThrow();
       final asked = [
         for (final text in stored)
           if (random.nextBool()) text,
@@ -175,7 +175,7 @@ void main() {
     // Arrange
     final random = Random(162);
     final stored = {for (var index = 0; index < 200; index++) _textOf(random: random, length: 6)}.toList();
-    notes.notes.insertAll([for (final text in stored) NoteDraft(text: text)]).orThrow();
+    notes.notes.all.insert([for (final text in stored) NoteDraft(text: text)]).orThrow();
     final asked = [for (var index = 0; index < 40; index++) _textOf(random: random, length: 3)];
 
     // Act

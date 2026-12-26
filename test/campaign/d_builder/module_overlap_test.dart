@@ -46,7 +46,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   for (final MapEntry(key: first, value: second) in {'notes': 'notes_archive', 'notes_archive': 'notes'}.entries) {
     test('$second after $first is refused at its first migration, which '

@@ -43,7 +43,7 @@ void main() {
     notes = await openNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('a transaction keeps every write and answers its value', () {
     // Arrange

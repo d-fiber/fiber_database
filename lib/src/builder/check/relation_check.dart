@@ -170,7 +170,7 @@ String _loopMessage({required List<String> models, required List<String> fields}
     return '${fields.single} is a $model, the model that holds it: reading '
         'a $model would read the $model it holds, then the one that one '
         'holds, without end. Keep a Ref instead, final Ref<$model>? parent, '
-        'loaded on demand with resolve.';
+        'read on demand with its get.';
   }
   return '${fields.join(' and ')} make a loop through '
       '${[...models, models.first].join(', then ')}: reading one of them '

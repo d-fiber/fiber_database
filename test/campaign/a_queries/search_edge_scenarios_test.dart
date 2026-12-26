@@ -46,7 +46,7 @@ void main() {
     writer = writerOf(db: db, name: 'Hugo');
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   Novel novel(String title) => novelOf(db: db, writer: writer, title: title);
 
@@ -218,11 +218,11 @@ void main() {
       expect(search('epsilon'), ['Epsilon']);
     });
 
-    test('follows an upsert of an existing row and an import of a backup', () {
+    test('follows a save of an existing row and an import of a backup', () {
       // Arrange
       final first = novel('Alpha');
       final backup = db.exportJson();
-      db.novels.upsert(first.copyWith(title: 'Omega')).orThrow();
+      db.novels.save(first.copyWith(title: 'Omega')).orThrow();
       final afterUpsert = [search('alpha'), search('omega')];
 
       // Act

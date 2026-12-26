@@ -81,7 +81,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -164,15 +164,15 @@ void main() {
     final exited = await inOtherIsolate(
       statements: ["INSERT INTO notes_notes (text, priority) VALUES ('other', 'low')"],
     );
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     notes.transaction(() => notes.notes.insert(const NoteDraft(text: 'this')));
-    watch.stop();
+    stopwatch.stop();
     await exited;
 
     // Assert
-    expect(watch.elapsed, greaterThan(const Duration(milliseconds: 200)));
+    expect(stopwatch.elapsed, greaterThan(const Duration(milliseconds: 200)));
     expect(notes.notes.all.count(), 2);
   });
 
@@ -185,7 +185,7 @@ void main() {
       statements: ["INSERT INTO notes_notes (text, priority) VALUES ('other', 'low')"],
       hold: const Duration(milliseconds: 4500),
     );
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     Object? error;
@@ -194,12 +194,12 @@ void main() {
     } on Object catch (caught) {
       error = caught;
     }
-    watch.stop();
+    stopwatch.stop();
     await exited;
 
     // Assert
     expect(error, isA<SqliteException>().having((error) => error.resultCode, 'resultCode', SqlError.SQLITE_BUSY));
-    expect(watch.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 2500)));
+    expect(stopwatch.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 2500)));
     expect(notes.notes.all.get().single.text, 'other');
   });
 

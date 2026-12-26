@@ -47,7 +47,7 @@ void main() {
     stress = await openStress(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   const key = CounterKey(level: Priority.high, day: 3);
 
@@ -60,25 +60,26 @@ void main() {
       final second = stress.measures.insert(const MeasureDraft(label: 'b')).orThrow();
 
       // Act
-      final result = stress.measures.updateByKey(
-        key: first.id,
-        values: (o) => o
-          ..label('x')
-          ..incrementScore(2)
-          ..incrementScore(3),
-      );
+      final result = stress.measures
+          .key(first.id)
+          .update(
+            (o) => o
+              ..label('x')
+              ..incrementScore(2)
+              ..incrementScore(3),
+          );
 
       // Assert
       expect(result, isA<Written<int>>());
       expect((result as Written<int>).value, 1);
-      expect(stress.measures.find(first.id)?.label, 'x');
-      expect(stress.measures.find(first.id)?.score, 5);
-      expect(stress.measures.find(second.id)?.label, 'b');
+      expect(stress.measures.key(first.id).get()?.label, 'x');
+      expect(stress.measures.key(first.id).get()?.score, 5);
+      expect(stress.measures.key(second.id).get()?.label, 'b');
     });
 
     test('answers 0 for a key that names no row', () {
       // Act
-      final result = stress.measures.updateByKey(key: 42, values: (o) => o.label('x'));
+      final result = stress.measures.key(42).update((o) => o.label('x'));
 
       // Assert
       expect((result as Written<int>).value, 0);
@@ -93,12 +94,13 @@ void main() {
         database: stress.lease.database,
         action: () {
           for (var index = 0; index < 3; index++) {
-            stress.measures.updateByKey(
-              key: row.id,
-              values: (o) => o
-                ..incrementScore(1)
-                ..label('$index'),
-            );
+            stress.measures
+                .key(row.id)
+                .update(
+                  (o) => o
+                    ..incrementScore(1)
+                    ..label('$index'),
+                );
           }
         },
       );
@@ -107,12 +109,12 @@ void main() {
       expect(statements, hasLength(3));
       expect(statements.toSet(), hasLength(1));
       expect(statements.first, isNot(contains('rowid')));
-      expect(stress.measures.find(row.id)?.score, 3);
+      expect(stress.measures.key(row.id).get()?.score, 3);
     });
 
     test('throws when it sets nothing', () {
       // Act
-      void update() => stress.measures.updateByKey(key: 1, values: (o) => o);
+      void update() => stress.measures.key(1).update((o) => o);
 
       // Assert
       expect(update, throwsA(isA<DatabaseEmptyUpdateError>()));
@@ -123,23 +125,24 @@ void main() {
       stress.counters.insert(counter()).orThrow();
 
       // Act
-      stress.counters.updateByKey(key: key, values: (o) => o.incrementHits(4)).orThrow();
+      stress.counters.key(key).update((o) => o.incrementHits(4)).orThrow();
 
       // Assert
-      expect(stress.counters.find(key)?.hits, 5);
+      expect(stress.counters.key(key).get()?.hits, 5);
     });
   });
 
-  group('an upsert that writes a typed update on a conflict', () {
+  group('a save that writes a typed update on a conflict', () {
     test('inserts the draft, then adds to the row stored', () {
       // Act
       final inserted = stress.counters
-          .upsertBy(draft: counter(), onConflict: (c) => [c.level, c.day], onUpdate: (u) => u.incrementHits(1))
+          .unique((c) => [c.level, c.day])
+          .save(counter(), onUpdate: (u) => u.incrementHits(1))
           .orThrow();
       final updated = stress.counters
-          .upsertBy(
-            draft: counter(),
-            onConflict: (c) => [c.level, c.day],
+          .unique((c) => [c.level, c.day])
+          .save(
+            counter(),
             onUpdate: (u) => u
               ..incrementHits(1)
               ..spent(const Duration(seconds: 2)),
@@ -153,33 +156,29 @@ void main() {
       expect(stress.counters.all.count(), 1);
     });
 
-    test('mergeBy writes without reading the row back', () {
+    test('unique().merge writes without reading the row back', () {
       // Act
       final statements = statementsDuring(
         database: stress.lease.database,
         action: () {
           for (var index = 0; index < 3; index++) {
             stress.counters
-                .mergeBy(
-                  draft: counter(hits: 2),
-                  onConflict: (c) => [c.level, c.day],
-                  onUpdate: (u) => u.incrementHits(2),
-                )
+                .unique((c) => [c.level, c.day])
+                .merge(counter(hits: 2), onUpdate: (u) => u.incrementHits(2))
                 .orThrow();
           }
         },
       );
 
       // Assert
-      expect(stress.counters.find(key)?.hits, 6);
+      expect(stress.counters.key(key).get()?.hits, 6);
       expect(statements.where((sql) => sql.contains('RETURNING')), isEmpty);
       expect(statements.toSet(), hasLength(1));
     });
 
     test('a conflict on columns no unique index covers throws', () {
       // Act
-      void merge() =>
-          stress.counters.mergeBy(draft: counter(), onConflict: (c) => [c.day], onUpdate: (u) => u.incrementHits(1));
+      void merge() => stress.counters.unique((c) => [c.day]).merge(counter(), onUpdate: (u) => u.incrementHits(1));
 
       // Assert
       expect(merge, throwsA(isA<DatabaseNotUniqueError>()));
@@ -191,9 +190,9 @@ void main() {
 
       // Act
       final stored = stress.priorityLabels
-          .upsertBy(
-            draft: const PriorityLabel(level: Priority.low, text: 'b'),
-            onConflict: (l) => [l.level],
+          .unique((l) => [l.level])
+          .save(
+            const PriorityLabel(level: Priority.low, text: 'b'),
             onUpdate: (u) => u.text('c'),
           )
           .orThrow();
@@ -223,11 +222,11 @@ void main() {
       // Act
       stress.priorityLabels.where((l) => l.level.eq(Priority.normal)).update((o) => o.text('middle')).orThrow();
       stress.priorityLabels.where((l) => l.text.neq('low')).order(column: (l) => l.text).limit(1).delete().orThrow();
-      stress.priorityLabels.deleteEach([Priority.low]).orThrow();
+      stress.priorityLabels.keys([Priority.low]).delete().orThrow();
 
       // Assert
-      expect(stress.priorityLabels.find(Priority.normal)?.text, 'middle');
-      expect(stress.priorityLabels.find(Priority.high), isNull);
+      expect(stress.priorityLabels.key(Priority.normal).get()?.text, 'middle');
+      expect(stress.priorityLabels.key(Priority.high).get(), isNull);
       expect(stress.priorityLabels.all.count(), 1);
     });
 
@@ -278,10 +277,10 @@ void main() {
           .orThrow();
 
       // Assert
-      final stored = stress.counters.find(const CounterKey(level: Priority.normal, day: 1));
+      final stored = stress.counters.key(const CounterKey(level: Priority.normal, day: 1)).get();
       expect(stored?.seen, [Priority.low, Priority.high]);
       expect(stored?.extra, {'a': 1, 'b': 'two'});
-      expect(stress.counters.find(const CounterKey(level: Priority.low, day: 9))?.spent, Duration.zero);
+      expect(stress.counters.key(const CounterKey(level: Priority.low, day: 9)).get()?.spent, Duration.zero);
     });
   });
 }

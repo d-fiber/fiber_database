@@ -42,7 +42,7 @@ void main() {
     db = await openCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('a view of empty tables reads no row, counts 0 and has no first', () {
     // Act

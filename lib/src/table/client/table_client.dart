@@ -27,11 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:fiber_database/src/table/client/table_client_base.dart';
-import 'package:fiber_database/src/table/client/table_deletes.dart';
-import 'package:fiber_database/src/table/client/table_inserts.dart';
-import 'package:fiber_database/src/table/client/table_updates.dart';
-import 'package:fiber_database/src/table/client/table_upserts.dart';
+import 'package:fiber_database/src/table/client/expired_rows.dart';
+import 'package:fiber_database/src/table/client/unique_columns.dart';
+import 'package:fiber_database/src/table/condition/column_ref.dart';
 import 'package:fiber_database/src/table/condition/condition.dart';
 import 'package:fiber_database/src/table/field/where.dart';
 import 'package:fiber_database/src/table/join/plan/join_plan.dart';
@@ -41,6 +39,7 @@ import 'package:fiber_database/src/table/join/source/join_source.dart';
 import 'package:fiber_database/src/table/join/source/joinable.dart';
 import 'package:fiber_database/src/table/module_database.dart';
 import 'package:fiber_database/src/table/query/aggregate/grouped_query.dart';
+import 'package:fiber_database/src/table/query/key_query.dart';
 import 'package:fiber_database/src/table/query/page/table_page.dart';
 import 'package:fiber_database/src/table/query/page/table_page_request.dart';
 import 'package:fiber_database/src/table/query/query.dart';
@@ -50,7 +49,6 @@ import 'package:fiber_database/src/table/read/row_scope.dart';
 import 'package:fiber_database/src/table/read/table_tree.dart';
 import 'package:fiber_database/src/table/read/visibility.dart';
 import 'package:fiber_database/src/table/relation/including_query.dart';
-import 'package:fiber_database/src/table/relation/ref.dart';
 import 'package:fiber_database/src/table/shape/node_shape.dart';
 import 'package:fiber_database/src/table/shape/table_shape.dart';
 import 'package:fiber_database/src/table/table_session.dart';
@@ -58,6 +56,7 @@ import 'package:fiber_database/src/table/transfer/table_export.dart';
 import 'package:fiber_database/src/table/transfer/table_transfer.dart';
 import 'package:fiber_database/src/table/transfer/transfer_problem.dart';
 import 'package:fiber_database/src/table/transfer/transfer_result.dart';
+import 'package:fiber_database/src/table/write/result/write_conflict.dart';
 import 'package:fiber_database/src/table/write/result/write_result.dart';
 import 'package:fiber_database/src/table/write/updates.dart';
 import 'package:meta/meta.dart';
@@ -70,41 +69,50 @@ import 'package:meta/meta.dart';
 /// compile.
 ///
 /// ```dart
-/// final db = await MyAppTables.open();
+/// final db = NotesTables();
+/// await db.initialize();
 /// final note = db.notes.insert(const NoteDraft(text: 'Buy milk')).orThrow();
 /// final pinned = db.notes
 ///     .where((o) => o.pinnedAt.isNotNull())
 ///     .order(column: (o) => o.pinnedAt, isDescending: true)
 ///     .get();
-/// db.notes.delete(note);
+/// db.notes.key(note.id).delete();
 /// ```
 ///
-/// The reads start from [all], [where], [order] and [find], and give each
-/// model with its related rows and its lists. [join] and [leftJoin] read
-/// two tables side by side.
+/// A read or a write goes through a selector, then an operation: [all],
+/// [key], [keys], [where], [order], [trashed] and [expired] say which rows,
+/// `get`, `stream`, `count`, `exists`, `update` and `delete` what to do
+/// with them. Each row comes with its related rows and its lists. [join]
+/// and [leftJoin] read two tables side by side.
 ///
-/// The writes are [insert], [insertAll], [upsert], [upsertAll], [upsertBy],
-/// [update], [delete] and [deleteEach], plus the `update` and `delete` of a
-/// filtered query. Each one returns a [WriteResult] instead of throwing: a
-/// [Rejected] tells why a write would break a rule of the table, such as a
-/// `@Unique` column already taken, a related row that does not exist, a
-/// `@TextLength` or an older `@Version`. A model and its lists are written
-/// together or not at all.
+/// The table itself writes one row: [insert] a draft, [save] a row in
+/// place of the one with its key, [update] a row that must exist.
+/// `all.insert` and `all.save` write several at once, and [unique] writes
+/// by a business key. Each write returns a [WriteResult] instead of
+/// throwing: a [Rejected] tells why a write would break a rule of the
+/// table, such as a `@Unique` column already taken, a related row that
+/// does not exist, a `@TextLength` or an older `@Version`. A model and its
+/// lists are written together or not at all.
 ///
 /// [T] is the model, [K] the type of its key, [U] its typed updates, and
 /// [D] what an insert takes: the model itself, or the generated draft
 /// without key when the table gives the key.
 final class TableClient<T extends Object, K extends Object, W extends Where<W>, U extends Updates<U>, D extends Object>
-    extends TableClientBase<T, K, W, U, D>
-    with
-        TableInserts<T, K, W, U, D>,
-        TableUpserts<T, K, W, U, D>,
-        TableUpdates<T, K, W, U, D>,
-        TableDeletes<T, K, W, U, D>
     implements Joinable<T, W> {
+  /// The table in its module.
+  @internal
+  final TableSession<T, K, W, U, D> session;
+
   /// The table of [shape] in [database].
   TableClient({required ModuleDatabase database, required TableShape<T, K, W, U, D> shape})
-    : super(TableSession(owner: database, shape: shape));
+    : session = TableSession(owner: database, shape: shape);
+
+  /// What the builder knows of the table.
+  @internal
+  TableShape<T, K, W, U, D> get shape => session.shape;
+
+  /// The name of the table.
+  String get name => shape.name;
 
   /// The tables of the module this table belongs to, for the generated
   /// code.
@@ -114,8 +122,47 @@ final class TableClient<T extends Object, K extends Object, W extends Where<W>, 
   @override
   JoinSource<T, W> get joinSource => JoinSource(owner: session.owner, shape: shape, where: shape.where);
 
-  /// Every row.
-  Query<T, W, U> get all => Query(session);
+  /// Every row: read them, delete them all with `all.delete()`, or write
+  /// several at once with `all.save(rows)` and `all.insert(drafts)`.
+  Query<T, W, U, D> get all => Query(session);
+
+  /// The row whose key is [key]: `get` reads it, `stream` follows it,
+  /// `update` and `delete` write it, `restore` and `purge` undo or end a
+  /// soft delete.
+  ///
+  /// ```dart
+  /// final note = db.notes.key(id).get();
+  /// db.notes.key(id).update((o) => o.text('Buy oat milk'));
+  /// db.notes.key(id).delete();
+  /// ```
+  KeyQuery<T, K, W, U> key(K key) => KeyQuery(session: session, key: key);
+
+  /// The rows whose keys are [keys], as a filtered query: a key that names
+  /// no row is passed over.
+  ///
+  /// ```dart
+  /// db.notes.keys(selected).delete();
+  /// ```
+  FilteredQuery<T, W, U> keys(List<K> keys) => all.narrowed(
+    keys.isEmpty
+        ? const MatchesNothing()
+        : KeyMembership(
+            columns: [for (final column in shape.keyColumnNames) ColumnRef(alias: TableSession.alias, name: column)],
+            keys: [for (final key in keys) shape.encodeKey(key)],
+          ),
+  );
+
+  /// The row that holds the same values as a draft in the unique columns
+  /// [pick] picks, for a write by a business key.
+  ///
+  /// ```dart
+  /// db.books.unique((o) => [o.isbn]).save(BookDraft(isbn: isbn, title: title));
+  /// ```
+  UniqueColumns<T, K, W, U, D> unique(UniquePick<W> pick) => UniqueColumns(session: session, pick: pick);
+
+  /// The rows older than the `expiresAfter` of the table, which
+  /// `expired.purge()` deletes; none for a table whose rows never expire.
+  ExpiredRows get expired => ExpiredRows(session);
 
   /// The rows a soft delete kept aside, for a table with
   /// `@Table(isSoftDelete: true)`: `get` reads them, `delete` deletes them
@@ -143,9 +190,6 @@ final class TableClient<T extends Object, K extends Object, W extends Where<W>, 
 
   /// The page [request] asks for, of every row.
   TablePage<T> page(TablePageRequest request) => all.page(request);
-
-  /// The row [ref] refers to, or `null` when it is deleted.
-  T? resolve(Ref<T> ref) => find(ref.key as K);
 
   /// The rows of this table side by side with the rows of [other] that
   /// meet every condition [on] writes, a row of this table read once for
@@ -223,6 +267,46 @@ final class TableClient<T extends Object, K extends Object, W extends Where<W>, 
       readSecond: read,
     );
   }
+
+  /// Writes [draft] as a new row, with its lists, and returns the row as
+  /// stored, with the key the table gave it and the times it keeps.
+  ///
+  /// A related row the draft holds must already be stored: else the write
+  /// is [Rejected] with [WriteConflict.foreignKey].
+  ///
+  /// ```dart
+  /// final note = db.notes.insert(const NoteDraft(text: 'Buy milk')).orThrow();
+  /// note.id; // the key the table gave it
+  /// ```
+  WriteResult<T> insert(D draft) => session.rows.insertDraft(draft);
+
+  /// Writes [row], with its lists, replacing the row with the same key
+  /// when there is one, and returns the row as stored.
+  ///
+  /// A row with a `@Version` replaces the stored row only when it holds its
+  /// version, else the write is [Rejected] with [WriteConflict.stale].
+  ///
+  /// ```dart
+  /// db.notes.save(note.copyWith(text: 'Buy oat milk'));
+  /// ```
+  WriteResult<T> save(T row) => session.rows.save([row]).map((rows) => rows.single);
+
+  /// Writes every value of [row], and its lists, over the row with the
+  /// same key, and returns how many rows changed, 1.
+  ///
+  /// When no row has that key, or the row is in the trash or expired, the
+  /// write is [Rejected] with [WriteConflict.missing]: the model was
+  /// deleted since it was read, so writing it would silently do nothing.
+  /// Use [save] to write it whether it is stored or not.
+  ///
+  /// A model with a `@Version` is written only when nobody changed the row
+  /// since it was read; else the write is [Rejected] with
+  /// [WriteConflict.stale]. Its `@UpdatedAt` takes the time of the write.
+  ///
+  /// ```dart
+  /// db.notes.update(note.copyWith(text: 'Buy oat milk')).orThrow();
+  /// ```
+  WriteResult<int> update(T row) => session.rows.update(row);
 
   /// The rows ranked by how well they match [text], for the generated
   /// `search` of a table with `@Searchable` fields.

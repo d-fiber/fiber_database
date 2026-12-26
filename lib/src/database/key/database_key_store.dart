@@ -41,7 +41,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// ```dart
 /// const valueKey = KeyName('preferences.value_key');
 /// final store = const DatabaseKeyStore.secure().named(valueKey);
-/// final key = await store.read() ?? DatabaseKey.generate();
+/// final key = await store.get() ?? DatabaseKey.generate();
+/// await store.save(key);
 /// ```
 abstract interface class DatabaseKeyStore {
   /// The secure storage of the system.
@@ -57,10 +58,10 @@ abstract interface class DatabaseKeyStore {
   const factory DatabaseKeyStore.secure() = _SecureKeyStore;
 
   /// The stored key, `null` when there is none or it was lost.
-  Future<DatabaseKey?> read();
+  Future<DatabaseKey?> get();
 
   /// Stores [key] in place of the current one.
-  Future<void> write(DatabaseKey key);
+  Future<void> save(DatabaseKey key);
 
   /// Forgets the stored key.
   Future<void> delete();
@@ -83,10 +84,10 @@ final class _SecureKeyStore implements DatabaseKeyStore {
   const _SecureKeyStore([this._name = KeyName.database]);
 
   @override
-  Future<DatabaseKey?> read() async => DatabaseKey.tryParse(await _storage.read(key: _name.value));
+  Future<DatabaseKey?> get() async => DatabaseKey.tryParse(await _storage.read(key: _name.value));
 
   @override
-  Future<void> write(DatabaseKey key) => _storage.write(key: _name.value, value: key.hex);
+  Future<void> save(DatabaseKey key) => _storage.write(key: _name.value, value: key.hex);
 
   @override
   Future<void> delete() => _storage.delete(key: _name.value);

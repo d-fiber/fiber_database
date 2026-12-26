@@ -109,7 +109,9 @@ Future<void> use() async {
   final database = await NotesTables.open();
   final items = database.items;
   final Item item = items.insert(const Item(code: Code('a'), name: 'A')).orThrow();
-  final Item? found = items.find(const Code('a'));
+  final Item? found = items.key(const Code('a')).get();
+  final Item required = items.key(const Code('a')).require();
+  final Stream<Item?> one = items.key(const Code('a')).stream();
   final List<Item> rows = items
       .where((o) => o.name.startsWith('A')..count.between(low: 1, high: 9)..done.eq(false)
         ..level.isIn(const [Level(Mood.calm)])..at.isNull()..bytes.isNotNull()
@@ -126,13 +128,20 @@ Future<void> use() async {
       .where((o) => o.parent.eq(null))
       .update((o) => o.name('B')..incrementCount(1)..incrementRatio(0.5)
         ..level(const Level(Mood.calm))..hidden(null)..at(DateTime.now()));
-  items.upsert(item);
+  items.save(item);
   items.update(item);
-  items.delete(item);
-  items.deleteEach(const [Code('a')]);
-  database.transaction(() => items.insertAll(const [Item(code: Code('b'), name: 'B')]));
+  items.key(item.code).delete();
+  items.keys(const [Code('a')]).delete();
+  database.transaction(() => items.all.insert(const [Item(code: Code('b'), name: 'B')]));
+  items.all.save([item]);
+  items.expired.purge();
   final Stream<List<Item>> followed = items.all.stream();
-  print([found, rows, count, exists, updated, followed]);
+  final ListSelection<Item> selection = ListSelection.of(items.order(column: (o) => o.name));
+  final KeySelection<Item> atKey = KeySelection.of(items.key(const Code('a')));
+  selection.delete();
+  atKey.delete();
+  items.all.delete();
+  print([found, required, one, rows, count, exists, updated, followed, selection.get(), atKey.get()]);
 }
 ''';
 
@@ -282,14 +291,10 @@ import 'package:app/enum_keys/database.tables.g.dart';
 import 'package:app/enum_keys/tally.dart';
 
 void use(NotesTables db) {
-  db.tallies.find(const TallyKey(mood: Mood.calm, day: 1));
-  db.tallies.updateByKey(
-    key: const TallyKey(mood: Mood.busy, day: 2),
-    values: (o) => o.ids(const [1, 2]),
-  );
-  db.tallies.mergeBy(
-    draft: const Tally(mood: Mood.calm, day: 1),
-    onConflict: (t) => [t.mood, t.day],
+  db.tallies.key(const TallyKey(mood: Mood.calm, day: 1)).get();
+  db.tallies.key(const TallyKey(mood: Mood.busy, day: 2)).update((o) => o.ids(const [1, 2]));
+  db.tallies.unique((t) => [t.mood, t.day]).merge(
+    const Tally(mood: Mood.calm, day: 1),
     onUpdate: (u) => u.spent(Duration.zero),
   );
 }

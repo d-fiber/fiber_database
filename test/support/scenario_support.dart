@@ -85,7 +85,7 @@ final class LeaseTracker {
   /// A tracker that holds no lease yet.
   LeaseTracker();
 
-  /// Keeps [lease] to release it in [releaseAll], and gives it back.
+  /// Keeps [lease] to release it in [release], and gives it back.
   DatabaseLease track(DatabaseLease lease) {
     _leases.add(lease);
     return lease;
@@ -97,7 +97,7 @@ final class LeaseTracker {
       track(await Database.open(module: module, database: database));
 
   /// Releases every lease kept, then checks that the database closed.
-  void releaseAll() {
+  void release() {
     for (final lease in _leases) {
       lease.release();
     }

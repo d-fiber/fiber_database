@@ -28,7 +28,10 @@
 // in legal action.
 
 import 'package:fiber_database/src/error/database_setup_error.dart';
+import 'package:fiber_database/src/table/condition/column_ref.dart';
+import 'package:fiber_database/src/table/condition/condition.dart';
 import 'package:fiber_database/src/table/field/where.dart';
+import 'package:fiber_database/src/table/read/visibility.dart';
 import 'package:fiber_database/src/table/shape/table_shape.dart';
 import 'package:fiber_database/src/table/sql/sql_statement.dart';
 import 'package:fiber_database/src/table/table_session.dart';
@@ -44,12 +47,14 @@ bool changesAnyRow(int count) => count > 0;
 @internal
 bool changesEveryTime(Object? value) => true;
 
-/// What the reads and writes of a `TableClient` share.
+/// What the writes of a table share: the table, the reuse of its typed
+/// updates, and the batches of statements.
 ///
-/// Each family of writes (inserts, upserts, updates, deletes) is a mixin of
-/// its own, so that it reads in one file.
+/// Each family of writes (inserts, saves, updates, deletes) is a mixin of
+/// its own, so that it reads in one file. The table, its queries and its
+/// key selections all write through the one instance its session holds.
 @internal
-abstract base class TableClientBase<
+abstract base class RowWritesBase<
   T extends Object,
   K extends Object,
   W extends Where<W>,
@@ -60,29 +65,44 @@ abstract base class TableClientBase<
   static final DateTime _noTime = DateTime.utc(1970);
 
   /// The table in its module.
-  @protected
   final TableSession<T, K, W, U, D> session;
   U? _spareUpdates;
 
-  /// The table of [session].
-  TableClientBase(this.session);
+  /// The writes of [session].
+  RowWritesBase(this.session);
 
   /// What the builder knows of the table.
-  @protected
   TableShape<T, K, W, U, D> get shape => session.shape;
 
   /// The name of the table.
   String get name => shape.name;
 
-  /// The row whose key is [id], or `null`.
-  T? find(K id) {
+  /// The live row whose key is [key], or `null`.
+  T? read(K key) {
     final statement = SqlStatement()
-      ..write(session.findText)
+      ..write(session.keyLookupText)
       ..addParameters([
-        ...shape.encodeKey(id),
+        ...shape.encodeKey(key),
         if (shape.expiry case final expiry?) expiry.cutoff(session.owner.now()),
       ]);
     return session.read(statement: statement).firstOrNull;
+  }
+
+  /// Whether a live row holds the key [key], as stored.
+  bool isStored(List<Object> key) {
+    final statement = SqlStatement()
+      ..write('SELECT EXISTS (SELECT 1 FROM ')
+      ..writeIdentifier(shape.name)
+      ..write(' AS ')
+      ..writeIdentifier(TableSession.alias)
+      ..write(' WHERE ');
+    final keyed = KeyMembership(
+      columns: [for (final column in shape.keyColumnNames) ColumnRef(alias: TableSession.alias, name: column)],
+      keys: [key],
+    );
+    (bothOf(condition: keyed, also: session.visibility()) ?? keyed).writeTo(statement);
+    statement.write(')');
+    return session.readValue(statement) == 1;
   }
 
   /// Runs [write] with the typed update [values] writes.
@@ -91,7 +111,6 @@ abstract base class TableClientBase<
   /// counter written at each tap allocates nothing.
   ///
   /// Throws a [DatabaseEmptyUpdateError] when [values] sets nothing.
-  @protected
   R withUpdates<R>({required UpdateValues<U> values, required R Function(U updates) write}) {
     final updates = _spareUpdates ?? shape.updates();
     _spareUpdates = null;
@@ -108,7 +127,6 @@ abstract base class TableClientBase<
   }
 
   /// The values of an insert of [draft], once the expired rows are purged.
-  @protected
   List<Object?> insertValuesOf(D draft) {
     session.maintain();
     final plan = session.plan;
@@ -117,7 +135,6 @@ abstract base class TableClientBase<
 
   /// Runs [write] for each index below [count] with the statement [sql],
   /// all of them or none.
-  @protected
   List<R> writeBatch<R>({
     required int count,
     required String sql,

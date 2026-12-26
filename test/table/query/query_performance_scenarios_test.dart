@@ -44,18 +44,18 @@ void main() {
     leases = LeaseTracker();
     db = await openCatalog(leases);
     writer = writerOf(db: db, name: 'Hugo');
-    db.novels.insertAll([
+    db.novels.all.insert([
       for (var index = 0; index < 10000; index++)
         NovelDraft(title: 'Novel $index ${index.isEven ? 'paris' : 'lyon'}', writer: writer, pages: index % 700),
     ]).orThrow();
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   int millis(void Function() run) {
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
     run();
-    final elapsed = watch.elapsedMilliseconds;
+    final elapsed = stopwatch.elapsedMilliseconds;
     printOnFailure('$elapsed ms');
     return elapsed;
   }
@@ -91,7 +91,7 @@ void main() {
 
   test('the pages of ten thousand rows take under 1 s', () {
     // Arrange
-    db.memos.insertAll([for (var index = 0; index < 10000; index++) MemoDraft('$index')]).orThrow();
+    db.memos.all.insert([for (var index = 0; index < 10000; index++) MemoDraft('$index')]).orThrow();
     var count = 0;
 
     // Act
@@ -109,19 +109,16 @@ void main() {
     expect(elapsed, lessThan(1000));
   });
 
-  test('a thousand upserts on a business key take under 1 s', () {
+  test('a thousand saves on a business key take under 1 s', () {
     // Arrange
     final drafts = [
       for (var index = 0; index < 1000; index++) NovelDraft(title: 'Novel $index paris', writer: writer, pages: 1),
     ];
+    final byTitle = db.novels.unique((o) => [o.writer.id, o.title]);
 
     // Act
     final elapsed = millis(() {
-      db.transaction(() {
-        for (final draft in drafts) {
-          db.novels.upsertBy(draft: draft, onConflict: (o) => [o.writer.id, o.title]);
-        }
-      });
+      db.transaction(() => drafts.forEach(byTitle.save));
     });
 
     // Assert

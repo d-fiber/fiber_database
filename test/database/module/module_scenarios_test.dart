@@ -64,7 +64,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 

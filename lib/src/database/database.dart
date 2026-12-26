@@ -391,10 +391,10 @@ extension type const Database._(Object _) {
     final keys = _keys ?? const DatabaseKeyStore.secure();
     final next = keys.named(KeyName.nextDatabase);
     if (_unsavedKey case final unsaved?) {
-      await _keep(() => keys.write(unsaved));
+      await _keep(() => keys.save(unsaved));
       _unsavedKey = null;
     }
-    await _keep(() => next.write(key));
+    await _keep(() => next.save(key));
     final database = _openDatabase('rotateKey');
     final isWal = _isWal(database);
     try {
@@ -412,7 +412,7 @@ extension type const Database._(Object _) {
       if (isWal) database.execute('PRAGMA journal_mode = WAL');
     }
     _unsavedKey = key;
-    await _keep(() => keys.write(key));
+    await _keep(() => keys.save(key));
     _unsavedKey = null;
     await _keep(next.delete);
   }

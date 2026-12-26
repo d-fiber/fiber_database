@@ -55,7 +55,7 @@ void main() {
 
   tearDown(() async {
     await subscription.cancel();
-    leases.releaseAll();
+    leases.release();
   });
 
   const boom = Boom();
@@ -141,7 +141,7 @@ void main() {
     expect(stress.measures.all.count(), 0);
   });
 
-  test('a watch reads once after the outermost commit, whatever the number '
+  test('a stream reads once after the outermost commit, whatever the number '
       'of writes and savepoints', () async {
     // Arrange
     final measures = stress.measures;
@@ -158,11 +158,11 @@ void main() {
     expect(seen, [10]);
   });
 
-  test('a watch reads nothing for a rolled back transaction, nor for a '
+  test('a stream reads nothing for a rolled back transaction, nor for a '
       'savepoint rolled back inside one that commits', () async {
     // Arrange
     final nodes = <int>[];
-    final watched = stress.nodes.all.stream().listen((rows) => nodes.add(rows.length));
+    final nodesSubscription = stress.nodes.all.stream().listen((rows) => nodes.add(rows.length));
     await pumpEventQueue();
     nodes.clear();
 
@@ -185,7 +185,7 @@ void main() {
       });
     }
     await pumpEventQueue();
-    await watched.cancel();
+    await nodesSubscription.cancel();
 
     // Assert
     expect(seen, isEmpty);
@@ -214,7 +214,7 @@ void main() {
     final results = stress.transaction(
       () => [
         stress.nodes.insert(const Node(id: 'a')),
-        stress.nodes.insertAll(const [Node(id: 'b'), Node(id: 'a')]),
+        stress.nodes.all.insert(const [Node(id: 'b'), Node(id: 'a')]),
         stress.nodes.insert(const Node(id: 'c')),
       ],
     );

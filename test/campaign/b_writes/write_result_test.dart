@@ -44,7 +44,7 @@ void main() {
     db = await openLedger(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('a switch on Written and Rejected reads the value, the conflict and '
       'the violation', () {
@@ -118,23 +118,21 @@ void main() {
   });
 
   test('an addition past the largest int is rejected as another rule, by '
-      'updateByKey and by mergeBy', () {
+      'key().update and by unique().merge', () {
     // Arrange
     final ping = db.pings.insert(const PingDraft(token: 't')).orThrow();
-    db.pings.updateByKey(key: ping.id, values: (o) => o.hits(9223372036854775807)).orThrow();
+    db.pings.key(ping.id).update((o) => o.hits(9223372036854775807)).orThrow();
 
     // Act
-    final byKey = db.pings.updateByKey(key: ping.id, values: (o) => o.incrementHits(1));
-    final merged = db.pings.mergeBy(
-      draft: const PingDraft(token: 't'),
-      onConflict: (o) => [o.token],
-      onUpdate: (o) => o.incrementHits(1),
-    );
+    final byKey = db.pings.key(ping.id).update((o) => o.incrementHits(1));
+    final merged = db.pings
+        .unique((o) => [o.token])
+        .merge(const PingDraft(token: 't'), onUpdate: (o) => o.incrementHits(1));
 
     // Assert
     expect((byKey as Rejected).conflict, WriteConflict.other);
     expect((merged as Rejected).conflict, WriteConflict.other);
-    expect(db.pings.find(ping.id)!.hits, 9223372036854775807);
+    expect(db.pings.key(ping.id).get()!.hits, 9223372036854775807);
   });
 
   test('an addition to the smallest int going below is rejected too', () {
@@ -142,7 +140,7 @@ void main() {
     final ping = db.pings.insert(const PingDraft(token: 't', hits: -9223372036854775808)).orThrow();
 
     // Act
-    final result = db.pings.updateByKey(key: ping.id, values: (o) => o.incrementHits(-1));
+    final result = db.pings.key(ping.id).update((o) => o.incrementHits(-1));
 
     // Assert
     expect((result as Rejected).conflict, WriteConflict.other);
@@ -157,7 +155,7 @@ void main() {
     await pumpEventQueue();
 
     // Act
-    final result = db.accounts.updateByKey(key: ann.id, values: (o) => o.incrementCredits(1));
+    final result = db.accounts.key(ann.id).update((o) => o.incrementCredits(1));
     await pumpEventQueue();
     await subscription.cancel();
 

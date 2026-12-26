@@ -50,7 +50,7 @@ void main() {
     db = seed.db;
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   List<String> titles(List<Book> books) => [for (final book in books) book.title];
 
@@ -159,12 +159,12 @@ void main() {
   });
 
   group('keys', () {
-    test('find of a key no row holds answers null, for every kind of key', () {
+    test('key().get of a key no row holds answers null, for every kind of key', () {
       // Act
-      final book = db.books.find(const BookId(999));
-      final author = db.authors.find(const AuthorId(-1));
-      final country = db.countries.find('zz');
-      final empty = db.countries.find('');
+      final book = db.books.key(const BookId(999)).get();
+      final author = db.authors.key(const AuthorId(-1)).get();
+      final country = db.countries.key('zz').get();
+      final empty = db.countries.key('').get();
 
       // Assert
       expect(book, isNull);
@@ -264,7 +264,7 @@ void main() {
       catalog.database.execute("UPDATE catalog_novels SET price = 'garbage' WHERE id = ?", [novel.id]);
 
       // Act
-      Object? find() => catalog.novels.find(novel.id);
+      Object? find() => catalog.novels.key(novel.id).get();
       Object? get() => catalog.novels.all.get();
       final count = catalog.novels.all.count();
       final titles = catalog.novels.all.select((o) => o.title).get();
@@ -284,7 +284,7 @@ void main() {
       catalog.database.execute('UPDATE catalog_novels SET genre = 99 WHERE id = ?', [novel.id]);
 
       // Act
-      Object? find() => catalog.novels.find(novel.id);
+      Object? find() => catalog.novels.key(novel.id).get();
       Object? group() => catalog.novels.groupBy((o) => o.genre).count().get();
 
       // Assert
@@ -298,7 +298,7 @@ void main() {
       catalog.database.execute("UPDATE catalog_writers SET homepage = 'http://[' WHERE id = ?", [writer.id]);
 
       // Act
-      Object? find() => catalog.writers.find(writer.id);
+      Object? find() => catalog.writers.key(writer.id).get();
 
       // Assert
       expect(find, throwsFormatException);

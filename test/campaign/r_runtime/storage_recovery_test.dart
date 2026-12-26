@@ -50,16 +50,16 @@ final class _LateKeyStore implements DatabaseKeyStore {
   _LateKeyStore({required this._inner, required this.misses});
 
   @override
-  Future<DatabaseKey?> read() async {
+  Future<DatabaseKey?> get() async {
     if (misses > 0) {
       misses--;
       return null;
     }
-    return _inner.read();
+    return _inner.get();
   }
 
   @override
-  Future<void> write(DatabaseKey key) => _inner.write(key);
+  Future<void> save(DatabaseKey key) => _inner.save(key);
 
   @override
   Future<void> delete() => _inner.delete();
@@ -490,7 +490,7 @@ void main() {
       addTearDown(lease.release);
       fill(lease.database);
       lease.database.execute('DELETE FROM pages_rows');
-      final watch = Stopwatch()..start();
+      final stopwatch = Stopwatch()..start();
 
       // Act
       final freed = Database.compact();
@@ -498,7 +498,7 @@ void main() {
       // Assert
       stdout.writeln(
         'compact: ${freed ~/ 1024} KiB freed in '
-        '${watch.elapsedMilliseconds} ms',
+        '${stopwatch.elapsedMilliseconds} ms',
       );
       expect(freed, greaterThan(1024 * 1024));
       expect(pragma(database: lease.database, name: 'freelist_count'), 0);

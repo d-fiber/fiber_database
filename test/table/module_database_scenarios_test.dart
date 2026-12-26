@@ -45,10 +45,10 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('two typed modules share the database, each at its own version, '
-      'and a watch of one sees nothing of the other', () async {
+      'and a stream of one sees nothing of the other', () async {
     // Arrange
     final database = sqlite3.openInMemory();
     final notesOpening = openNotes(leases: leases, database: database);
@@ -160,7 +160,7 @@ void main() {
     const secret = 'a secret written through the typed tables';
 
     // Act
-    stress.measures.insertAll([for (var index = 0; index < 100; index++) const MeasureDraft(label: secret)]);
+    stress.measures.all.insert([for (var index = 0; index < 100; index++) const MeasureDraft(label: secret)]);
     stress.database.execute('PRAGMA wal_checkpoint(TRUNCATE)');
 
     // Assert

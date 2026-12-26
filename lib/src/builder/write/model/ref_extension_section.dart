@@ -50,10 +50,10 @@ final class RefExtensionSection extends ModelSection {
       ..writeln('  /// The key of the row referred to.')
       ..writeln('  ${key.code} get ${model.key.name} => key as ${key.code};')
       ..writeln()
-      ..writeln('  /// The row referred to, read from [tables], or `null`.')
+      ..writeln('  /// The row referred to, read from [tables], or `null` when it is deleted.')
       ..writeln(
-        '  $name? load(${package.className} tables) => '
-        'tables.${model.getterName}.resolve(this);',
+        '  $name? get(${package.className} tables) => '
+        'tables.${model.getterName}.key(${model.key.name}).get();',
       )
       ..writeln('}');
   }

@@ -64,7 +64,7 @@ final class LedgerTables extends db.ModuleDatabase {
   ];
 
   void _purgeExpired() {
-    pings.purgeExpired();
+    pings.expired.purge();
   }
 
   /// The table of [Account].
@@ -853,8 +853,8 @@ extension CommentRefExtension on db.Ref<Comment> {
   /// The key of the row referred to.
   int get id => key as int;
 
-  /// The row referred to, read from [tables], or `null`.
-  Comment? load(LedgerTables tables) => tables.comments.resolve(this);
+  /// The row referred to, read from [tables], or `null` when it is deleted.
+  Comment? get(LedgerTables tables) => tables.comments.key(id).get();
 }
 
 /// The shape of the table of [Ping].
@@ -1206,8 +1206,8 @@ extension PostRefExtension on db.Ref<Post> {
   /// The key of the row referred to.
   int get id => key as int;
 
-  /// The row referred to, read from [tables], or `null`.
-  Post? load(LedgerTables tables) => tables.posts.resolve(this);
+  /// The row referred to, read from [tables], or `null` when it is deleted.
+  Post? get(LedgerTables tables) => tables.posts.key(id).get();
 }
 
 /// The shape of the table of [Slot].

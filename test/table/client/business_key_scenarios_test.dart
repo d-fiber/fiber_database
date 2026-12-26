@@ -43,9 +43,9 @@ void main() {
     db = await openCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
-  group('upsert on a business key', () {
+  group('save on a business key', () {
     test('a unique column replaces the row that holds its value, keeping '
         'its key', () {
       // Arrange
@@ -54,16 +54,12 @@ void main() {
 
       // Act
       final second = db.novels
-          .upsertBy(
-            draft: NovelDraft(title: 'New', writer: hugo, isbn: '978-2-07-036024-5'),
-            onConflict: (o) => [o.isbn],
-          )
+          .unique((o) => [o.isbn])
+          .save(NovelDraft(title: 'New', writer: hugo, isbn: '978-2-07-036024-5'))
           .orThrow();
       final third = db.novels
-          .upsertBy(
-            draft: NovelDraft(title: 'Other', writer: hugo, isbn: '978-0-00-000000-1'),
-            onConflict: (o) => [o.isbn],
-          )
+          .unique((o) => [o.isbn])
+          .save(NovelDraft(title: 'Other', writer: hugo, isbn: '978-0-00-000000-1'))
           .orThrow();
 
       // Assert
@@ -80,10 +76,8 @@ void main() {
 
       // Act
       final second = db.novels
-          .upsertBy(
-            draft: NovelDraft(title: 'Notre-Dame', writer: hugo, pages: 500),
-            onConflict: (o) => [o.title, o.writer.id],
-          )
+          .unique((o) => [o.title, o.writer.id])
+          .save(NovelDraft(title: 'Notre-Dame', writer: hugo, pages: 500))
           .orThrow();
 
       // Assert
@@ -96,22 +90,19 @@ void main() {
       final hugo = writerOf(db: db, name: 'Hugo');
 
       // Act
-      void upsert() => db.novels.upsertBy(
-        draft: NovelDraft(title: 'x', writer: hugo),
-        onConflict: (o) => [o.pages],
-      );
+      void upsert() => db.novels.unique((o) => [o.pages]).save(NovelDraft(title: 'x', writer: hugo));
 
       // Assert
       expect(upsert, throwsA(isA<DatabaseNotUniqueError>()));
     });
 
-    test('an upsert on a business key of a table whose key is a UUID keeps '
+    test('a save on a business key of a table whose key is a UUID keeps '
         'the key stored', () {
       // Arrange
       final label = db.labels.insert(const LabelDraft('x')).orThrow();
 
       // Act
-      final again = db.labels.upsertBy(draft: const LabelDraft('x'), onConflict: (o) => [o.name]).orThrow();
+      final again = db.labels.unique((o) => [o.name]).save(const LabelDraft('x')).orThrow();
 
       // Assert
       expect(again.id, label.id);
@@ -122,16 +113,16 @@ void main() {
     test('a deleted row leaves the reads, is read as trashed, comes back '
         'with restore and goes for good with purge', () {
       // Arrange
-      final memos = db.memos.insertAll(const [MemoDraft('a'), MemoDraft('b'), MemoDraft('c')]).orThrow();
+      final memos = db.memos.all.insert(const [MemoDraft('a'), MemoDraft('b'), MemoDraft('c')]).orThrow();
 
       // Act
-      final deleted = db.memos.delete(memos[0]).orThrow();
-      final again = db.memos.delete(memos[0]).orThrow();
+      final deleted = db.memos.key(memos[0].id).delete().orThrow();
+      final again = db.memos.key(memos[0].id).delete().orThrow();
       final live = db.memos.all.get();
       final trashed = db.memos.trashed.get();
-      final restored = db.memos.restore(memos[0].id).orThrow();
+      final restored = db.memos.key(memos[0].id).restore().orThrow();
       db.memos.where((o) => o.text.eq('b')).delete().orThrow();
-      final purged = db.memos.purge(memos[1].id).orThrow();
+      final purged = db.memos.key(memos[1].id).purge().orThrow();
 
       // Assert
       expect(deleted, 1);
@@ -144,14 +135,14 @@ void main() {
       expect(countRows(database: db.database, table: 'catalog_memos'), 2);
     });
 
-    test('find, count and exists leave the deleted rows out, and a delete '
+    test('key().get, count and exists leave the deleted rows out, and a delete '
         'of trashed deletes them for good', () {
       // Arrange
       final memo = db.memos.insert(const MemoDraft('a')).orThrow();
-      db.memos.delete(memo).orThrow();
+      db.memos.key(memo.id).delete().orThrow();
 
       // Act
-      final found = db.memos.find(memo.id);
+      final found = db.memos.key(memo.id).get();
       final count = db.memos.all.count();
       final isExisting = db.memos.all.exists();
       final purged = db.memos.trashed.delete().orThrow();
@@ -171,7 +162,7 @@ void main() {
 
       // Act
       final trashed = db.writers.trashed.get();
-      final restored = db.writers.restore(writer.id).orThrow();
+      final restored = db.writers.key(writer.id).restore().orThrow();
 
       // Assert
       expect(trashed, isEmpty);
@@ -182,14 +173,14 @@ void main() {
   group('expiry', () {
     test('the rows older than the expiry leave the reads and are purged', () {
       // Arrange
-      db.visits.insertAll(const [VisitDraft('a'), VisitDraft('b')]).orThrow();
+      db.visits.all.insert(const [VisitDraft('a'), VisitDraft('b')]).orThrow();
       final old = DateTime.now().subtract(const Duration(days: 8)).microsecondsSinceEpoch;
       db.database.execute("UPDATE catalog_visits SET created_at = ? WHERE page = 'a'", [old]);
 
       // Act
       final visible = db.visits.all.get();
       final counted = db.visits.all.count();
-      final purged = db.visits.purgeExpired();
+      final purged = db.visits.expired.purge();
 
       // Assert
       expect(visible.single.page, 'b');
@@ -221,7 +212,7 @@ void main() {
       db.database.execute('COMMIT');
 
       // Act
-      final purged = db.visits.purgeExpired();
+      final purged = db.visits.expired.purge();
 
       // Assert
       expect(purged, 1203);

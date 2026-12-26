@@ -67,7 +67,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('values', () {
     late NotesTables db;

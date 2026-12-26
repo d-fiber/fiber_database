@@ -39,7 +39,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   TestModule notes() => TestModule(
     name: 'notes',

@@ -55,7 +55,7 @@ final class TrashTables extends db.ModuleDatabase {
   ];
 
   void _purgeExpired() {
-    visits.purgeExpired();
+    visits.expired.purge();
   }
 
   /// The table of [Folder].

@@ -63,7 +63,7 @@ final class WriteStatements<
   /// The upsert of every column of a model by its key, returning every
   /// column unless the plan knows the row, written only over the row that
   /// holds the version of the model.
-  late final String upsert = _upsert(
+  late final String save = _upsert(
     columns: _shape.columns,
     conflict: _shape.keyColumnNames,
     isVersionGuarded: true,
@@ -76,14 +76,14 @@ final class WriteStatements<
     ..._shape.uniqueGroups,
     if (!_shape.uniqueGroups.any(_isKey)) _shape.keyColumnNames,
   ];
-  late final List<String?> _upsertsBy = List.filled(conflictGroups.length, null);
+  late final List<String?> _uniqueSaves = List.filled(conflictGroups.length, null);
   late final List<UpdateTexts<U>?> _upsertsUpdating = List.filled(conflictGroups.length * 2, null);
 
   /// The updates of the row of a key, one text per set of columns: the
   /// values [UpdateColumns.assigned], the `@UpdatedAt`, the amounts
   /// [UpdateColumns.added], then the key, and the cutoff of the expiry of
   /// the table.
-  late final UpdateTexts<U> updateByKey = UpdateTexts(_updateByKey);
+  late final UpdateTexts<U> keyUpdate = UpdateTexts(_keyUpdate);
 
   /// The indexes, among the columns of the table, of the values an update
   /// of a model sets: every column but the key, unless the key is every
@@ -111,7 +111,7 @@ final class WriteStatements<
 
   /// The upsert of a draft by the columns of the conflict group at [group],
   /// returning every column, since the row it replaces keeps its key.
-  String upsertBy(int group) => _upsertsBy[group] ??= _upsert(
+  String uniqueSave(int group) => _uniqueSaves[group] ??= _upsert(
     columns: plan.insertColumns,
     conflict: conflictGroups[group],
     isVersionGuarded: false,
@@ -225,7 +225,7 @@ final class WriteStatements<
       ..write(' = NULL');
   }
 
-  String _updateByKey(UpdateColumns columns) {
+  String _keyUpdate(UpdateColumns columns) {
     final statement = SqlStatement()
       ..write('UPDATE ')
       ..writeIdentifier(_shape.name)

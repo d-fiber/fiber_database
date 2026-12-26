@@ -58,11 +58,11 @@ final class QueryLog {
   /// Runs [run], the statement [sql], timing it when the log is on.
   R timed<R>({required String sql, required R Function() run}) {
     if (!kDebugMode || !isEnabled) return run();
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
     try {
       return run();
     } finally {
-      _entries.add(LoggedQuery(sql: sql, micros: watch.elapsedMicroseconds, at: DateTime.now()));
+      _entries.add(LoggedQuery(sql: sql, micros: stopwatch.elapsedMicroseconds, at: DateTime.now()));
       while (_entries.length > capacity) {
         _entries.removeFirst();
       }

@@ -44,7 +44,7 @@ void main() {
   setUp(() async {
     leases = LeaseTracker();
     notes = await openNotes(leases: leases);
-    notes.notes.insertAll(const [
+    notes.notes.all.insert(const [
       NoteDraft(text: 'learn dart', priority: Priority.high),
       NoteDraft(text: 'Learn SQL'),
       NoteDraft(text: 'buy milk 🥛', priority: Priority.low),
@@ -55,7 +55,7 @@ void main() {
     notes.notes.where((o) => o.text.eq('walk the dog')).update((o) => o.pinnedAt(DateTime.utc(2026)));
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   List<String> texts(List<Note> rows) => [for (final row in rows) row.text];
 

@@ -51,7 +51,7 @@ void main() {
     db = await openCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('copies and equality', () {
     test('copyWith keeps the fields left out and empties a nullable field '
@@ -76,7 +76,7 @@ void main() {
       final label = db.labels.insert(const LabelDraft('x')).orThrow();
 
       // Act
-      final read = db.labels.find(label.id);
+      final read = db.labels.key(label.id).get();
 
       // Assert
       expect(read, label);
@@ -93,9 +93,9 @@ void main() {
       novelOf(db: db, writer: hugo, title: 'Notre-Dame', isbn: '978-2-07-036024-5');
       db.memos.insert(const MemoDraft('kept')).orThrow();
       final deleted = db.memos.insert(const MemoDraft('gone')).orThrow();
-      db.memos.delete(deleted).orThrow();
+      db.memos.key(deleted.id).delete().orThrow();
       final text = db.exportJson().encode();
-      leases.releaseAll();
+      leases.release();
       final other = await openCatalog(leases);
 
       // Act

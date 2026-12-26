@@ -70,7 +70,7 @@ final class CatalogTables extends db.ModuleDatabase {
   ];
 
   void _purgeExpired() {
-    visits.purgeExpired();
+    visits.expired.purge();
   }
 
   /// The table of [Label].
@@ -1007,8 +1007,8 @@ extension ShelfRefExtension on db.Ref<Shelf> {
   /// The key of the row referred to.
   String get id => key as String;
 
-  /// The row referred to, read from [tables], or `null`.
-  Shelf? load(CatalogTables tables) => tables.shelves.resolve(this);
+  /// The row referred to, read from [tables], or `null` when it is deleted.
+  Shelf? get(CatalogTables tables) => tables.shelves.key(id).get();
 }
 
 /// The shape of the table of [Visit].

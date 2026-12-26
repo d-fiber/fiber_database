@@ -65,7 +65,7 @@ void main() {
     );
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   bool foreignKeysOn() => file.select('PRAGMA foreign_keys').single.values.first == 1;
 

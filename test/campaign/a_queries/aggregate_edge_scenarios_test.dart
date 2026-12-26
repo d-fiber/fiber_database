@@ -47,11 +47,11 @@ void main() {
     stress = await openStress(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   List<int> ids(List<Measure> rows) => [for (final row in rows) row.id];
 
-  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.insertAll(drafts).orThrow());
+  List<int> seed(List<MeasureDraft> drafts) => ids(stress.measures.all.insert(drafts).orThrow());
 
   group('aggregates of an empty table', () {
     test('sum is 0, avg, min and max are null, and count is 0', () {
@@ -331,16 +331,16 @@ void main() {
     });
 
     test('a table whose key is an int pages in the order of its keys, and '
-        'one with another key in the order of the inserts, an upsert '
+        'one with another key in the order of the inserts, a save '
         'keeping the place of its row', () {
       // Arrange
-      stress.select.insertAll(const [
+      stress.select.all.insert(const [
         Keyword(order: 5, group: 'a'),
         Keyword(order: 1, group: 'b'),
         Keyword(order: 3, group: 'c'),
       ]).orThrow();
-      stress.nodes.insertAll(const [Node(id: 'z'), Node(id: 'a'), Node(id: 'm')]).orThrow();
-      stress.nodes.upsert(const Node(id: 'z', slug: 'moved?')).orThrow();
+      stress.nodes.all.insert(const [Node(id: 'z'), Node(id: 'a'), Node(id: 'm')]).orThrow();
+      stress.nodes.save(const Node(id: 'z', slug: 'moved?')).orThrow();
 
       // Act
       final keywords = stress.select.page(const TablePageRequest()).items;

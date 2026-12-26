@@ -95,16 +95,16 @@ void main() {
     setUp(() async {
       leases = LeaseTracker();
       db = await openLibrary(leases: leases);
-      authors = db.authors.insertAll([
+      authors = db.authors.all.insert([
         for (var index = 0; index < 3; index++)
           AuthorDraft(name: 'Author $index', address: LibrarySeed.addressIn('City $index')),
       ]).orThrow();
-      tags = db.tags.insertAll([for (var index = 0; index < 5; index++) TagDraft('tag $index')]).orThrow();
+      tags = db.tags.all.insert([for (var index = 0; index < 5; index++) TagDraft('tag $index')]).orThrow();
     });
 
-    tearDown(() => leases.releaseAll());
+    tearDown(() => leases.release());
 
-    List<Book> books(int count) => db.books.insertAll([
+    List<Book> books(int count) => db.books.all.insert([
       for (var index = 0; index < count; index++)
         BookDraft(
           title: 'Book $index',
@@ -120,8 +120,8 @@ void main() {
       final stored = books(2);
 
       // Act
-      final first = statementsDuring(database: db.database, action: () => db.books.find(stored.first.id));
-      final second = statementsDuring(database: db.database, action: () => db.books.find(stored.last.id));
+      final first = statementsDuring(database: db.database, action: () => db.books.key(stored.first.id).get());
+      final second = statementsDuring(database: db.database, action: () => db.books.key(stored.last.id).get());
 
       // Assert
       expect(first, hasLength(2));
@@ -132,14 +132,14 @@ void main() {
       );
     });
 
-    test('a list reads in its order, an item listed twice included, by find, '
+    test('a list reads in its order, an item listed twice included, by key().get, '
         'get, a page and a join', () {
       // Arrange
       final stored = books(3);
       final expected = [for (final book in stored) labelsOf(book)];
 
       // Act
-      final found = [for (final book in stored) db.books.find(book.id)!];
+      final found = [for (final book in stored) db.books.key(book.id).get()!];
       final read = db.books.all.order(column: (b) => b.id).get();
       final page = db.books.all.page(const TablePageRequest(size: 10)).items;
       final joined = db.books
@@ -178,16 +178,16 @@ void main() {
       // Arrange
       books(2);
       final before = db.books.all.order(column: (b) => b.id).get();
-      leases.releaseAll();
+      leases.release();
       db = await openLibrary(leases: leases);
-      authors = db.authors.insertAll([
+      authors = db.authors.all.insert([
         AuthorDraft(name: 'Other', address: LibrarySeed.addressIn('Elsewhere')),
       ]).orThrow();
-      tags = db.tags.insertAll(const [TagDraft('x'), TagDraft('y')]).orThrow();
+      tags = db.tags.all.insert(const [TagDraft('x'), TagDraft('y')]).orThrow();
 
       // Act
       final book = db.books.insert(BookDraft(title: 'B', author: authors.single, tags: tags)).orThrow();
-      final read = db.books.find(book.id)!;
+      final read = db.books.key(book.id).get()!;
 
       // Assert
       expect(before.map(labelsOf), [

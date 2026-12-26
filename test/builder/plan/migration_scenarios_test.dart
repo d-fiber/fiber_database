@@ -69,7 +69,7 @@ void main() {
   });
 
   tearDown(() {
-    leases.releaseAll();
+    leases.release();
     folder.delete();
   });
 
@@ -164,7 +164,7 @@ void main() {
     notes.notes.update(Note(id: kept.id, text: kept.text, label: home, labels: [work, home]));
 
     // Assert
-    final read = notes.notes.find(kept.id);
+    final read = notes.notes.key(kept.id).get();
     expect(read?.label?.name, 'home');
     expect([for (final label in read?.labels ?? <Label>[]) label.name], ['work', 'home']);
   });

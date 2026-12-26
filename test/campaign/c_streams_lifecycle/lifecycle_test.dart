@@ -49,7 +49,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('initialize', () {
     test('twice in a row opens once and keeps the first database', () async {
@@ -201,11 +201,11 @@ void main() {
         'first': () => notes.notes.all.first(),
         'count': () => notes.notes.all.count(),
         'exists': () => notes.notes.all.exists(),
-        'find': () => notes.notes.find(note.id),
+        'find': () => notes.notes.key(note.id).get(),
         'insert': () => notes.notes.insert(const NoteDraft(text: 'b')),
-        'insertAll': () => notes.notes.insertAll([const NoteDraft(text: 'b')]),
+        'insertAll': () => notes.notes.all.insert([const NoteDraft(text: 'b')]),
         'update': () => notes.notes.update(note),
-        'delete': () => notes.notes.delete(note),
+        'delete': () => notes.notes.key(note.id).delete(),
         'where delete': () => notes.notes.where((o) => o.text.eq('a')).delete(),
         'where update': () => notes.notes.where((o) => o.text.eq('a')).update((u) => u.text('c')),
         'select': () => notes.notes.all.select((o) => o.text).get(),

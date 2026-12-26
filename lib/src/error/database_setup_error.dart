@@ -331,8 +331,8 @@ final class DatabaseWriteRejectedError extends DatabaseSetupError {
       );
 }
 
-/// An `upsertBy` named fields that are not unique together, so it could not
-/// tell which row the write replaces.
+/// A `unique(...)` picked fields that are not unique together, so its write
+/// could not tell which row it replaces.
 final class DatabaseNotUniqueError extends DatabaseSetupError {
   /// The table written to.
   final String table;
@@ -345,7 +345,7 @@ final class DatabaseNotUniqueError extends DatabaseSetupError {
     : super(
         name: 'DatabaseNotUniqueError',
         message:
-            'upsertBy on $table names ${columns.join(', ')}, which no unique '
+            'unique on $table picks ${columns.join(', ')}, which no unique '
             'index of the table covers: mark the field @Unique(), or add '
             'the group to @Table(unique: [...]), so that two rows never '
             'share these values.',

@@ -35,6 +35,7 @@ import 'package:fiber_database/src/table/field/field.dart';
 import 'package:fiber_database/src/table/field/list_column.dart';
 import 'package:fiber_database/src/table/field/where.dart';
 import 'package:fiber_database/src/table/query/aggregate/grouped_query.dart';
+import 'package:fiber_database/src/table/query/list_selection.dart';
 import 'package:fiber_database/src/table/query/order_term.dart';
 import 'package:fiber_database/src/table/query/page/table_cursor.dart';
 import 'package:fiber_database/src/table/query/page/table_page.dart';
@@ -86,13 +87,17 @@ typedef IncludePick<W extends Where<W>, I extends Object> = ReverseLink<I> Funct
 ///     .get();
 /// ```
 ///
-/// Only a filtered query updates or deletes, so no write touches every row
-/// by mistake; [Query.entireTable] is the way to do it on purpose. A query
-/// also reads chosen columns with [select], totals with [sum], [avg],
-/// [min] and [max], groups with [groupBy], and each row with its related
-/// rows with [including].
+/// A query also updates and deletes the rows it reads with `update` and
+/// [delete]: `db.notes.all.delete()` empties the table. It reads chosen
+/// columns with [select], totals with [sum], [avg], [min] and [max],
+/// groups with [groupBy], and each row with its related rows with
+/// [including].
+///
+/// Every query is a [ListSelection]; [ListSelection.of] makes one whose
+/// [delete] throws when the table refuses it, for a DAO to hand out.
 @immutable
-sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U>, Q extends QueryBase<T, W, U, Q>> {
+sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U>, Q extends QueryBase<T, W, U, Q>>
+    extends ListSelection<T> {
   final TableSession<T, Object, W, U, Object> _session;
   final QueryState _state;
 
@@ -124,6 +129,7 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
 
   /// The rows of this query, as models, with their related rows and their
   /// lists.
+  @override
   List<T> get() => _read(_select());
 
   /// The one row of this query, or `null` when there is none.
@@ -143,6 +149,7 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
   T? first() => _read(_select(_state.limitedToAtMost(1))).firstOrNull;
 
   /// How many rows this query reads.
+  @override
   int count() {
     final statement = SqlStatement()..write('SELECT count(*) FROM ');
     if (_state.isNarrowed) {
@@ -157,6 +164,7 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
   }
 
   /// Whether this query reads at least one row.
+  @override
   bool exists() {
     final statement = SqlStatement()..write('SELECT EXISTS (');
     writeRows(statement: statement, state: _state.limitedToAtMost(1), columns: _one);
@@ -188,7 +196,23 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
   /// title, emits nothing, so the screen does not build again for nothing.
   /// The values the database returns are compared, so the models need no
   /// `==` for it. Pass `isDistinct: false` to get the rows after every write.
+  @override
   Stream<List<T>> stream({bool isDistinct = true}) => _session.follow(get, isDistinct: isDistinct);
+
+  /// Deletes every row of this query, and returns how many.
+  ///
+  /// On a table with soft delete, the rows are kept aside rather than
+  /// deleted, unless this query reads `trashed`, whose rows it deletes for
+  /// good. A row that another row relates to is kept, and the delete is
+  /// [Rejected] with `WriteConflict.foreignKey`, unless the `onDelete` of
+  /// the relation says otherwise.
+  ///
+  /// ```dart
+  /// db.notes.where((o) => o.text.isEmpty()).delete();
+  /// db.notes.all.delete(); // every row
+  /// ```
+  @override
+  WriteResult<int> delete();
 
   /// The value of the column [column] of each row of this query, in its
   /// order.
@@ -381,7 +405,7 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
     Condition? also,
   }) {
     if (columns == null) {
-      statement.write(_session.selectAllText);
+      statement.write(_session.selectRowsText);
     } else {
       statement.write('SELECT ');
       columns(statement);
@@ -422,8 +446,8 @@ sealed class QueryBase<T extends Object, W extends Where<W>, U extends Updates<U
   }
 }
 
-/// The [update] and [delete] of a filtered query, which write only the
-/// rows it reads, limit and offset included.
+/// The [update] and [delete] of a query, which write only the rows it
+/// reads, limit and offset included.
 base mixin _Writes<T extends Object, W extends Where<W>, U extends Updates<U>, Q extends QueryBase<T, W, U, Q>>
     on QueryBase<T, W, U, Q> {
   /// Sets the values [values] writes on every row of this query, and
@@ -434,7 +458,7 @@ base mixin _Writes<T extends Object, W extends Where<W>, U extends Updates<U>, Q
   /// [Rejected] with `WriteConflict.invalid`.
   ///
   /// ```dart
-  /// notes.where((o) => o.id.eq(id)).update((o) => o.text('Buy milk'));
+  /// db.notes.where((o) => o.folder.id.eq(id)).update((o) => o.folder(null));
   /// ```
   ///
   /// Throws a [DatabaseEmptyUpdateError] when [values] sets nothing.
@@ -502,11 +526,7 @@ base mixin _Writes<T extends Object, W extends Where<W>, U extends Updates<U>, Q
     );
   }
 
-  /// Deletes every row of this query, and returns how many.
-  ///
-  /// On a table with soft delete, the rows are kept aside rather than
-  /// deleted, unless this query reads `trashed`, whose rows it deletes for
-  /// good.
+  @override
   WriteResult<int> delete() {
     final shape = _session.shape;
     _session.maintain();
@@ -669,8 +689,15 @@ base mixin _Pages<T extends Object, W extends Where<W>, U extends Updates<U>, Q 
 }
 
 /// Every row of a table: the start of a query, reached by `db.notes.all`.
-final class Query<T extends Object, W extends Where<W>, U extends Updates<U>> extends QueryBase<T, W, U, Query<T, W, U>>
-    with _Pages<T, W, U, Query<T, W, U>> {
+///
+/// Besides the reads and writes of every query, it saves and inserts
+/// several rows at once with [save] and [insert].
+///
+/// [D] is what an insert takes: the model itself, or the generated draft
+/// without key when the table gives the key.
+final class Query<T extends Object, W extends Where<W>, U extends Updates<U>, D extends Object>
+    extends QueryBase<T, W, U, Query<T, W, U, D>>
+    with _Writes<T, W, U, Query<T, W, U, D>>, _Pages<T, W, U, Query<T, W, U, D>> {
   /// Every row of the table of [session].
   @internal
   Query(TableSession<T, Object, W, U, Object> session) : super._(session: session, state: const QueryState());
@@ -678,7 +705,7 @@ final class Query<T extends Object, W extends Where<W>, U extends Updates<U>> ex
   const Query._({required super.session, required super.state}) : super._();
 
   @override
-  Query<T, W, U> _next(QueryState state) => Query._(session: _session, state: state);
+  Query<T, W, U, D> _next(QueryState state) => Query._(session: _session, state: state);
 
   /// The rows that meet every condition [filter] writes.
   ///
@@ -692,9 +719,31 @@ final class Query<T extends Object, W extends Where<W>, U extends Updates<U>> ex
     state: _ordering(column: column, isDescending: isDescending),
   );
 
-  /// Every row, as a filtered query, for a write that touches every row on
-  /// purpose.
-  FilteredQuery<T, W, U> entireTable() => FilteredQuery._(session: _session, state: _state);
+  /// Writes [rows], with their lists, each one replacing the row with the
+  /// same key when there is one, all or none, and returns the rows as
+  /// stored, in order.
+  ///
+  /// A row with a `@Version` replaces the stored row only when it holds its
+  /// version, else the write is [Rejected] with `WriteConflict.stale`.
+  ///
+  /// ```dart
+  /// db.notes.all.save(fromServer);
+  /// ```
+  WriteResult<List<T>> save(List<T> rows) => _session.rows.save(rows);
+
+  /// Writes [drafts] as new rows, with their lists, all or none, and
+  /// returns the rows as stored, in order, with the keys the table gave
+  /// them.
+  ///
+  /// ```dart
+  /// db.notes.all.insert(const [NoteDraft(text: 'Buy milk'), NoteDraft(text: 'Call Ann')]);
+  /// ```
+  WriteResult<List<T>> insert(List<D> drafts) => _session.rows.insert(drafts);
+
+  /// The rows that meet [condition], as a filtered query.
+  @internal
+  FilteredQuery<T, W, U> narrowed(Condition condition) =>
+      FilteredQuery._(session: _session, state: _state.narrowedBy(condition));
 
   /// The rows of [scope], as a filtered query: none when [isSoft] is
   /// `false` and [scope] is [RowScope.trashed].
@@ -733,7 +782,8 @@ final class FilteredQuery<T extends Object, W extends Where<W>, U extends Update
 
 /// Every row of a table, in an order.
 final class SortedQuery<T extends Object, W extends Where<W>, U extends Updates<U>>
-    extends QueryBase<T, W, U, SortedQuery<T, W, U>> {
+    extends QueryBase<T, W, U, SortedQuery<T, W, U>>
+    with _Writes<T, W, U, SortedQuery<T, W, U>> {
   const SortedQuery._({required super.session, required super.state}) : super._();
 
   @override

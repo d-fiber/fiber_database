@@ -45,7 +45,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('the end of a stream', () {
     test('comes when its tables close, while another module keeps the '
@@ -69,7 +69,7 @@ void main() {
 
       // Assert
       expect(events, ['rows 0']);
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
       expect(Database.isInitialized.value, isTrue);
     });
 
@@ -92,7 +92,7 @@ void main() {
       await Future.wait(ends).timeout(const Duration(seconds: 1));
 
       // Assert
-      expect(changes.isWatched, isFalse);
+      expect(changes.isFollowed, isFalse);
       expect(notes.lease.releaseCallbacks, 0);
     });
 

@@ -51,7 +51,7 @@ void main() {
     notes = await openNotes(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('insert answers the row with the key SQLite gave it', () {
     // Arrange
@@ -65,13 +65,13 @@ void main() {
     expect(first.id, const NoteId(1));
     expect(second.id, const NoteId(2));
     expect(first.priority, Priority.normal);
-    expect(notes.notes.find(first.id)?.text, 'first');
+    expect(notes.notes.key(first.id).get()?.text, 'first');
   });
 
   test('a deleted key is never given again', () {
     // Arrange
     final first = notes.notes.insert(const NoteDraft(text: 'a')).orThrow();
-    notes.notes.delete(first);
+    notes.notes.key(first.id).delete();
 
     // Act
     final next = notes.notes.insert(const NoteDraft(text: 'b')).orThrow();
@@ -80,17 +80,17 @@ void main() {
     expect(next.id, const NoteId(2));
   });
 
-  test('insertAll answers the rows in order', () {
+  test('all.insert answers the rows in order', () {
     // Arrange
     const drafts = [NoteDraft(text: 'a'), NoteDraft(text: 'b')];
 
     // Act
-    final rows = notes.notes.insertAll(drafts).orThrow();
+    final rows = notes.notes.all.insert(drafts).orThrow();
 
     // Assert
     expect([for (final row in rows) row.text], ['a', 'b']);
     expect(notes.notes.all.count(), 2);
-    expect(notes.notes.insertAll(const []).orThrow(), isEmpty);
+    expect(notes.notes.all.insert(const []).orThrow(), isEmpty);
   });
 
   test('update by key writes the row and counts it', () {
@@ -106,17 +106,17 @@ void main() {
     expect(updated, 1);
     expect(missing, isA<Rejected<int>>());
     expect((missing as Rejected<int>).conflict, WriteConflict.missing);
-    expect(notes.notes.find(note.id)?.priority, Priority.high);
+    expect(notes.notes.key(note.id).get()?.priority, Priority.high);
   });
 
-  test('upsert inserts, then replaces the row with the same key', () {
+  test('save inserts, then replaces the row with the same key', () {
     // Arrange
     const note = Note(id: NoteId(7), text: 'a');
 
     // Act
-    final inserted = notes.notes.upsert(note).orThrow();
-    final replaced = notes.notes.upsert(const Note(id: NoteId(7), text: 'b')).orThrow();
-    final all = notes.notes.upsertAll(const [Note(id: NoteId(7), text: 'c'), Note(id: NoteId(8), text: 'd')]).orThrow();
+    final inserted = notes.notes.save(note).orThrow();
+    final replaced = notes.notes.save(const Note(id: NoteId(7), text: 'b')).orThrow();
+    final all = notes.notes.all.save(const [Note(id: NoteId(7), text: 'c'), Note(id: NoteId(8), text: 'd')]).orThrow();
 
     // Assert
     expect(inserted.text, 'a');
@@ -125,9 +125,9 @@ void main() {
     expect(notes.notes.all.count(), 2);
   });
 
-  test('delete, deleteEach and a filtered delete count the rows', () {
+  test('delete, keys().delete and a filtered delete count the rows', () {
     // Arrange
-    final rows = notes.notes.insertAll(const [
+    final rows = notes.notes.all.insert(const [
       NoteDraft(text: 'a'),
       NoteDraft(text: 'b'),
       NoteDraft(text: 'c'),
@@ -135,8 +135,8 @@ void main() {
     ]).orThrow();
 
     // Act
-    final one = notes.notes.delete(rows[0]).orThrow();
-    final each = notes.notes.deleteEach([rows[1].id, const NoteId(404)]).orThrow();
+    final one = notes.notes.key(rows[0].id).delete().orThrow();
+    final each = notes.notes.keys([rows[1].id, const NoteId(404)]).delete().orThrow();
     final where = notes.notes.where((o) => o.priority.eq(Priority.low)).delete().orThrow();
 
     // Assert
@@ -146,7 +146,7 @@ void main() {
 
   test('a filtered update sets values and adds to nothing else', () {
     // Arrange
-    notes.notes.insertAll(const [NoteDraft(text: 'a'), NoteDraft(text: 'b')]);
+    notes.notes.all.insert(const [NoteDraft(text: 'a'), NoteDraft(text: 'b')]);
 
     // Act
     final count = notes.notes
@@ -161,7 +161,7 @@ void main() {
 
   test('an update of a limited query writes only the rows it reads', () {
     // Arrange
-    notes.notes.insertAll(const [NoteDraft(text: 'a'), NoteDraft(text: 'b'), NoteDraft(text: 'c')]);
+    notes.notes.all.insert(const [NoteDraft(text: 'a'), NoteDraft(text: 'b'), NoteDraft(text: 'c')]);
 
     // Act
     final count = notes.notes
@@ -187,12 +187,12 @@ void main() {
     expect(update, throwsA(isA<DatabaseEmptyUpdateError>()));
   });
 
-  test('entireTable writes every row on purpose', () {
+  test('all.delete deletes every row', () {
     // Arrange
-    notes.notes.insertAll(const [NoteDraft(text: 'a'), NoteDraft(text: 'b')]);
+    notes.notes.all.insert(const [NoteDraft(text: 'a'), NoteDraft(text: 'b')]);
 
     // Act
-    final count = notes.notes.all.entireTable().delete().orThrow();
+    final count = notes.notes.all.delete().orThrow();
 
     // Assert
     expect(count, 2);
@@ -250,19 +250,19 @@ void main() {
 
     // Act
     final orphan = notes.notes.insert(const NoteDraft(text: 'x', folderId: 404));
-    notes.folders.delete(folder);
+    notes.folders.key(folder.id).delete();
 
     // Assert
     expect(orphan, isA<Rejected<Note>>().having((rejected) => rejected.conflict, 'conflict', WriteConflict.foreignKey));
     expect(notes.notes.all.count(), 0);
   });
 
-  test('insertAll keeps nothing when one row is rejected', () {
+  test('all.insert keeps nothing when one row is rejected', () {
     // Arrange
     const drafts = [FolderDraft('a'), FolderDraft('a')];
 
     // Act
-    final result = notes.folders.insertAll(drafts);
+    final result = notes.folders.all.insert(drafts);
 
     // Assert
     expect(result, isA<Rejected<List<Folder>>>());
@@ -289,7 +289,7 @@ void main() {
 
     // Assert
     expect(inserted.text, 'lone \uFFFD');
-    expect(inserted.text, notes.notes.find(inserted.id)?.text);
+    expect(inserted.text, notes.notes.key(inserted.id).get()?.text);
   });
 
   test('insert gives back the row as stored for a local DateTime', () {
@@ -301,6 +301,6 @@ void main() {
 
     // Assert
     expect(inserted.pinnedAt?.isUtc, isTrue);
-    expect(inserted.pinnedAt, notes.notes.find(inserted.id)?.pinnedAt);
+    expect(inserted.pinnedAt, notes.notes.key(inserted.id).get()?.pinnedAt);
   });
 }

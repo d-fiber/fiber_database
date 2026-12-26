@@ -168,7 +168,7 @@ final class WritePlan<T extends Object, K extends Object, W extends Where<W>, U 
   }
 
   /// The values of the update by key [key] of [updates], in the order of
-  /// `WriteStatements.updateByKey`.
+  /// `WriteStatements.keyUpdate`.
   List<Object?> keyedUpdateParameters({required U updates, required List<Object> key, required DateTime now}) {
     final expiry = shape.expiry;
     final updatedAt = shape.updatedAt;

@@ -41,7 +41,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   test('a lease released twice never releases the lease of another', () async {
     // Arrange

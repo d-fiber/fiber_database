@@ -27,7 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:fiber_database/src/table/client/table_client_base.dart';
 import 'package:fiber_database/src/table/condition/column_ref.dart';
 import 'package:fiber_database/src/table/condition/condition.dart';
 import 'package:fiber_database/src/table/field/where.dart';
@@ -35,49 +34,31 @@ import 'package:fiber_database/src/table/shape/node_shape.dart';
 import 'package:fiber_database/src/table/sql/sql_statement.dart';
 import 'package:fiber_database/src/table/table_session.dart';
 import 'package:fiber_database/src/table/write/result/write_result.dart';
+import 'package:fiber_database/src/table/write/rows/row_writes_base.dart';
 import 'package:fiber_database/src/table/write/trash_cascade.dart';
 import 'package:fiber_database/src/table/write/updates.dart';
+import 'package:meta/meta.dart';
 
-/// The deletes of a `TableClient`: for good, or aside for a table with
+/// The deletes of a table by key: for good, or aside for a table with
 /// soft delete, so that the user can undo it.
-base mixin TableDeletes<T extends Object, K extends Object, W extends Where<W>, U extends Updates<U>, D extends Object>
-    on TableClientBase<T, K, W, U, D> {
-  /// Deletes the row with the key of [row], and returns how many rows were
-  /// deleted: 0 when no row has that key.
-  ///
-  /// Its lists go with it. A row that another row relates to is kept, and
-  /// the delete is [Rejected] with `WriteConflict.foreignKey`, unless the
-  /// `onDelete` of the relation says otherwise. On a table with soft
-  /// delete, the row is kept aside rather than deleted: [restore] brings it
-  /// back, [purge] deletes it for good.
-  ///
-  /// ```dart
-  /// db.notes.delete(note);
-  /// db.notes.restore(note.id); // the user tapped undo
-  /// ```
-  WriteResult<int> delete(T row) => deleteEach([shape.keyOf(row)]);
-
+@internal
+base mixin RowDeletes<T extends Object, K extends Object, W extends Where<W>, U extends Updates<U>, D extends Object>
+    on RowWritesBase<T, K, W, U, D> {
   /// Deletes the rows whose keys are [keys], and returns how many; a key
   /// that names no row is passed over. On a table with soft delete, the
   /// rows are kept aside rather than deleted.
-  WriteResult<int> deleteEach(List<K> keys) =>
+  WriteResult<int> delete(List<K> keys) =>
       shape.isSoftDelete ? _setDeleted(keys: keys, isDeleted: true) : _deleteForGood(keys);
 
-  /// Brings back the row whose key is [id], which a soft delete kept
-  /// aside, and returns how many rows came back: 0 when no deleted row has
-  /// that key, and on a table without soft delete.
-  WriteResult<int> restore(K id) => shape.isSoftDelete ? _setDeleted(keys: [id], isDeleted: false) : const Written(0);
+  /// Brings back the rows whose keys are [keys], which a soft delete kept
+  /// aside, and returns how many came back: none on a table without soft
+  /// delete.
+  WriteResult<int> restore(List<K> keys) =>
+      shape.isSoftDelete ? _setDeleted(keys: keys, isDeleted: false) : const Written(0);
 
-  /// Deletes for good the row whose key is [id], deleted by a soft delete
-  /// or not, and returns how many rows were deleted.
-  WriteResult<int> purge(K id) => _deleteForGood([id]);
-
-  /// Deletes the rows older than the `expiresAfter` of the table, and
-  /// returns how many: 0 for a table whose rows never expire.
-  ///
-  /// The table runs it when it opens, and on its first write of each day,
-  /// so an app rarely calls it.
-  int purgeExpired() => session.purgeExpired();
+  /// Deletes for good the rows whose keys are [keys], deleted by a soft
+  /// delete or not, and returns how many.
+  WriteResult<int> purge(List<K> keys) => _deleteForGood(keys);
 
   WriteResult<int> _deleteForGood(List<K> keys) {
     if (keys.isEmpty) return const Written(0);
@@ -140,7 +121,7 @@ base mixin TableDeletes<T extends Object, K extends Object, W extends Where<W>, 
         changed: changesAnyRow,
       );
     }
-    int markAll() {
+    int markEvery() {
       if (stamp != null) {
         final count = _chunked(keys: keys, write: markChunk);
         if (count > 0) cascade.trash(table: table, stamp: stamp);
@@ -154,7 +135,7 @@ base mixin TableDeletes<T extends Object, K extends Object, W extends Where<W>, 
       return count;
     }
 
-    return session.capture(write: () => session.owner.transaction(markAll), changed: changesAnyRow);
+    return session.capture(write: () => session.owner.transaction(markEvery), changed: changesAnyRow);
   }
 
   Condition _keysIn(List<K> keys) => KeyMembership(

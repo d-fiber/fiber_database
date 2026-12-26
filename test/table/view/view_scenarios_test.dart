@@ -43,7 +43,7 @@ void main() {
     db = await openCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('views', () {
     test('a view is read, filtered, ordered, counted and limited', () {
@@ -68,7 +68,7 @@ void main() {
       expect(db.writerCounts.all.limit(1).get(), hasLength(1));
     });
 
-    test('a watch of a view reads again after a write of a table its query '
+    test('a stream of a view reads again after a write of a table its query '
         'names', () async {
       // Arrange
       final hugo = writerOf(db: db, name: 'Hugo');

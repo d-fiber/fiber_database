@@ -83,15 +83,15 @@ void main() {
     );
     isolate.addOnExitListener(exited.sendPort);
     await ready.first;
-    final watch = Stopwatch()..start();
+    final stopwatch = Stopwatch()..start();
 
     // Act
     await Database.initialize(database: sqlite3.open(path), keys: MemoryKeyStore());
-    watch.stop();
+    stopwatch.stop();
     await exited.first;
 
     // Assert
-    expect(watch.elapsed, greaterThan(const Duration(milliseconds: 200)));
+    expect(stopwatch.elapsed, greaterThan(const Duration(milliseconds: 200)));
     expect(Database.isInitialized.value, isTrue);
   });
 }

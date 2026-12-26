@@ -43,7 +43,7 @@ void main() {
     db = await openCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   Future<List<T>> readsOf<T>({required Stream<T> stream, required void Function() write}) async {
     final reads = <T>[];

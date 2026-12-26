@@ -46,14 +46,14 @@ void main() {
     leases = LeaseTracker();
     seed = await LibrarySeed.open(leases);
     db = seed.db;
-    db.loans.insertAll([
+    db.loans.all.insert([
       LoanDraft(isbn: '111', at: DateTime.utc(2026, 1, 2)),
       LoanDraft(isbn: '111', at: DateTime.utc(2026, 3, 4)),
       LoanDraft(isbn: '444', at: DateTime.utc(2026, 5, 6)),
     ]);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   JoinQuery2<Book, BookWhere, Author, AuthorWhere> booksWithAuthors() =>
       db.books.join(other: db.authors, on: (first, second) => first.author.id.eqColumn(second.id));
@@ -194,7 +194,7 @@ void main() {
     expect(bare, hasLength(1));
   });
 
-  test('a watch of a join reads again when a table of either side '
+  test('a stream of a join reads again when a table of either side '
       'changes', () async {
     // Arrange
     final counts = <int>[];

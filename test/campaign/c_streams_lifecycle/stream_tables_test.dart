@@ -61,7 +61,7 @@ void main() {
 
   setUp(() => leases = LeaseTracker());
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('a query of the library follows', () {
     late LibrarySeed seed;
@@ -140,7 +140,7 @@ void main() {
       final stream = db.books.all.stream();
 
       // Act
-      final reads = await readsAfter(stream: stream, write: () => db.tags.delete(seed.classic));
+      final reads = await readsAfter(stream: stream, write: () => db.tags.key(seed.classic.id).delete());
 
       // Assert
       expect(reads, 1);
@@ -366,7 +366,7 @@ void main() {
       await pumpEventQueue();
 
       // Act
-      db.memos.delete(memo);
+      db.memos.key(memo.id).delete();
       await pumpEventQueue();
       await subscription.cancel();
 
@@ -409,7 +409,7 @@ void main() {
       notes.folders.insert(const FolderDraft('work'));
       notes.folders.update(folder.copyWith(name: 'house'));
       await pumpEventQueue();
-      notes.folders.delete(folder);
+      notes.folders.key(folder.id).delete();
       await pumpEventQueue();
       await subscription.cancel();
 

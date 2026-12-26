@@ -109,7 +109,7 @@ final class TablesClassSection extends LibrarySection {
       ..writeln()
       ..writeln('  void _purgeExpired() {');
     for (final model in _expiring) {
-      code.writeln('    ${model.getterName}.purgeExpired();');
+      code.writeln('    ${model.getterName}.expired.purge();');
     }
     code.writeln('  }');
     for (final model in package.models) {

@@ -55,10 +55,10 @@ void main() {
 
   tearDown(() async {
     await subscription.cancel();
-    leases.releaseAll();
+    leases.release();
   });
 
-  test('a watch gives the rows at once', () {
+  test('a stream gives the rows at once', () {
     // Arrange
     final first = seen;
 
@@ -75,7 +75,7 @@ void main() {
 
     // Act
     await pumpEventQueue();
-    notes.notes.delete(note);
+    notes.notes.key(note.id).delete();
     await pumpEventQueue();
 
     // Assert
@@ -141,7 +141,7 @@ void main() {
     expect(seen, [<String>[]]);
   });
 
-  test('a cancelled watch gives nothing more', () async {
+  test('a cancelled stream gives nothing more', () async {
     // Arrange
     await subscription.cancel();
 

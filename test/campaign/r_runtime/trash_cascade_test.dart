@@ -63,7 +63,7 @@ void main() {
       final file = attachmentOf(note);
 
       // Act
-      db.folders.delete(work).orThrow();
+      db.folders.key(work.id).delete().orThrow();
 
       // Assert
       expect(db.notes.all.count(), 0);
@@ -84,11 +84,11 @@ void main() {
       final draft = db.drafts.insert(DraftDraft(work)).orThrow();
 
       // Act
-      db.folders.delete(work).orThrow();
+      db.folders.key(work.id).delete().orThrow();
 
       // Assert
-      expect(db.pins.find(pin.id), isNotNull);
-      expect(db.drafts.find(draft.id), isNotNull);
+      expect(db.pins.key(pin.id).get(), isNotNull);
+      expect(db.drafts.key(draft.id).get(), isNotNull);
       expect(db.drafts.trashed.count(), 0);
     });
 
@@ -100,7 +100,7 @@ void main() {
       final kept = noteOf(folder: home, code: 'b');
 
       // Act
-      db.folders.delete(work).orThrow();
+      db.folders.key(work.id).delete().orThrow();
 
       // Assert
       expect(db.notes.all.get().map((note) => note.id), [kept.id]);
@@ -131,7 +131,7 @@ void main() {
       await pumpEventQueue();
 
       // Act
-      db.folders.delete(work).orThrow();
+      db.folders.key(work.id).delete().orThrow();
       await pumpEventQueue();
       await subscription.cancel();
 
@@ -147,7 +147,7 @@ void main() {
       // Act
       expect(
         () => db.transaction(() {
-          db.folders.delete(work).orThrow();
+          db.folders.key(work.id).delete().orThrow();
           throw StateError('undo');
         }),
         throwsStateError,
@@ -165,10 +165,10 @@ void main() {
       final work = folderOf('work');
       final note = noteOf(folder: work, code: 'a');
       attachmentOf(note);
-      db.folders.delete(work).orThrow();
+      db.folders.key(work.id).delete().orThrow();
 
       // Act
-      final restored = db.folders.restore(work.id).orThrow();
+      final restored = db.folders.key(work.id).restore().orThrow();
 
       // Assert
       expect(restored, 1);
@@ -182,12 +182,12 @@ void main() {
       final work = folderOf('work');
       final before = noteOf(folder: work, code: 'a');
       final along = noteOf(folder: work, code: 'b');
-      db.notes.delete(before).orThrow();
+      db.notes.key(before.id).delete().orThrow();
       now = now.add(const Duration(minutes: 1));
-      db.folders.delete(work).orThrow();
+      db.folders.key(work.id).delete().orThrow();
 
       // Act
-      db.folders.restore(work.id).orThrow();
+      db.folders.key(work.id).restore().orThrow();
 
       // Assert
       expect(db.notes.all.get().map((note) => note.id), [along.id]);
@@ -203,7 +203,7 @@ void main() {
       db.folders.where((o) => o.id.isIn([work.id, home.id])).delete().orThrow();
 
       // Act
-      db.folders.restore(work.id).orThrow();
+      db.folders.key(work.id).restore().orThrow();
 
       // Assert
       expect(db.notes.all.get().map((note) => note.id), [a.id]);
@@ -215,13 +215,13 @@ void main() {
       final work = folderOf('work');
       final first = noteOf(folder: work, code: 'a');
       final second = noteOf(folder: work, code: 'b');
-      db.notes.delete(first).orThrow();
-      db.folders.delete(work).orThrow();
+      db.notes.key(first.id).delete().orThrow();
+      db.folders.key(work.id).delete().orThrow();
       final firstStamp = stampOf(table: 'trash_notes', id: first.id);
       final folderStamp = stampOf(table: 'trash_folders', id: work.id);
 
       // Act
-      db.folders.restore(work.id).orThrow();
+      db.folders.key(work.id).restore().orThrow();
 
       // Assert
       expect(firstStamp, isNot(folderStamp));
@@ -234,11 +234,11 @@ void main() {
       final work = folderOf('work');
       final home = folderOf('home');
       noteOf(folder: work, code: 'a');
-      db.folders.delete(work).orThrow();
+      db.folders.key(work.id).delete().orThrow();
       noteOf(folder: home, code: 'a');
 
       // Act
-      final result = db.folders.restore(work.id);
+      final result = db.folders.key(work.id).restore();
 
       // Assert
       expect(result, isA<Rejected<int>>());
@@ -260,7 +260,7 @@ void main() {
     await pumpEventQueue();
 
     // Act
-    db.folders.purge(work.id).orThrow();
+    db.folders.key(work.id).purge().orThrow();
     await pumpEventQueue();
     await subscription.cancel();
 

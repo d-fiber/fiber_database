@@ -45,7 +45,7 @@ void main() {
     db = await openCatalog(leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   group('search', () {
     test('a search ranks the rows, ignores the case and the accents, and '
@@ -82,7 +82,7 @@ void main() {
       final old = db.novels.search('old').get();
       final fresh = db.novels.search('new').where((o) => o.writer.id.eq(hugo.id)).get();
       final counted = db.novels.search('title house').count();
-      db.novels.delete(novel).orThrow();
+      db.novels.key(novel.id).delete().orThrow();
 
       // Assert
       expect(old.single.title, 'Old house');
@@ -109,7 +109,7 @@ void main() {
       expect(found.single.title, 'NEAR AND OR');
     });
 
-    test('a watch of a search reads again after a write', () async {
+    test('a stream of a search reads again after a write', () async {
       // Arrange
       final hugo = writerOf(db: db, name: 'Hugo');
       final sizes = <int>[];
@@ -227,7 +227,7 @@ void main() {
       expect(first, const Selected3(first: 'a', second: 1, third: Genre.novel));
     });
 
-    test('a projection watches its table', () async {
+    test('a projection streams its table', () async {
       // Arrange
       final hugo = writerOf(db: db, name: 'Hugo');
       final seen = <List<String>>[];
@@ -251,7 +251,7 @@ void main() {
     test('the pages go through every row once, while rows are written and '
         'deleted between two pages', () {
       // Arrange
-      final memos = db.memos.insertAll([for (var index = 0; index < 25; index++) MemoDraft('$index')]).orThrow();
+      final memos = db.memos.all.insert([for (var index = 0; index < 25; index++) MemoDraft('$index')]).orThrow();
       final seen = <String>[];
       TablePageRequest? request = const TablePageRequest(size: 10);
 
@@ -261,7 +261,7 @@ void main() {
         final page = db.memos.all.page(request);
         seen.addAll(page.items.map((memo) => memo.text));
         if (pages == 0) {
-          db.memos.delete(memos[1]).orThrow();
+          db.memos.key(memos[1].id).delete().orThrow();
           db.memos.insert(const MemoDraft('late')).orThrow();
         }
         pages++;
@@ -276,7 +276,7 @@ void main() {
 
     test('a page of a filtered query and the last page', () {
       // Arrange
-      db.memos.insertAll([for (var index = 0; index < 5; index++) MemoDraft(index.isEven ? 'even' : 'odd')]).orThrow();
+      db.memos.all.insert([for (var index = 0; index < 5; index++) MemoDraft(index.isEven ? 'even' : 'odd')]).orThrow();
 
       // Act
       final page = db.memos.where((o) => o.text.eq('even')).page(const TablePageRequest(size: 3));
@@ -289,7 +289,7 @@ void main() {
 
     test('a page of a query narrowed by a limit or an offset is refused', () {
       // Arrange
-      db.memos.insertAll([for (var index = 0; index < 20; index++) MemoDraft('memo $index')]).orThrow();
+      db.memos.all.insert([for (var index = 0; index < 20; index++) MemoDraft('memo $index')]).orThrow();
 
       // Act
       TablePage<Memo> limited() => db.memos.all.limit(3).page(const TablePageRequest(size: 10));

@@ -58,7 +58,7 @@ void main() {
     stress = await openStress(leases: leases);
   });
 
-  tearDown(() => leases.releaseAll());
+  tearDown(() => leases.release());
 
   Measure insert(MeasureDraft draft) => stress.measures.insert(draft).orThrow();
 
@@ -78,10 +78,10 @@ void main() {
       // Assert
       expect(cleared, isA<Written<int>>());
       expect(added.orThrow(), 1);
-      final read = stress.measures.find(row.id)!;
+      final read = stress.measures.key(row.id).get()!;
       expect(read.label, isNull);
       expect(read.count, isNull);
-      final grown = stress.measures.find(none.id)!;
+      final grown = stress.measures.key(none.id).get()!;
       expect(grown.count, isNull);
       expect(grown.score, 2);
     });
@@ -98,11 +98,11 @@ void main() {
           ..incrementScore(1)
           ..incrementScore(2),
       );
-      final afterSet = stress.measures.find(row.id)!.score;
+      final afterSet = stress.measures.key(row.id).get()!.score;
       query.update((o) => o.incrementScore(10)..score(7));
-      final afterAdd = stress.measures.find(row.id)!.score;
+      final afterAdd = stress.measures.key(row.id).get()!.score;
       query.update((o) => o.count(null)..incrementCount(3));
-      final nullPlus = stress.measures.find(row.id)!.count;
+      final nullPlus = stress.measures.key(row.id).get()!.count;
 
       // Assert
       expect(afterSet, 8);
@@ -119,18 +119,18 @@ void main() {
 
       // Assert
       expect(result, isA<Rejected<int>>());
-      expect(stress.measures.find(row.id)!.score, 9223372036854775807);
+      expect(stress.measures.key(row.id).get()!.score, 9223372036854775807);
     });
 
-    test('an update, an upsert and a delete of a missing key', () {
+    test('an update, a save and a delete of a missing key', () {
       // Arrange
       const missing = Measure(id: 404, count: 1);
 
       // Act
       final updated = stress.measures.update(missing);
-      final deleted = stress.measures.delete(missing);
-      final upserted = stress.measures.upsert(missing);
-      final again = stress.measures.upsert(const Measure(id: 404, count: 2));
+      final deleted = stress.measures.key(missing.id).delete();
+      final upserted = stress.measures.save(missing);
+      final again = stress.measures.save(const Measure(id: 404, count: 2));
 
       // Assert
       expect(updated, isA<Rejected<int>>().having((rejected) => rejected.conflict, 'conflict', WriteConflict.missing));
@@ -140,41 +140,41 @@ void main() {
       expect(stress.measures.all.count(), 1);
     });
 
-    test('deleteEach counts each row once when a key is given twice', () {
+    test('keys().delete counts each row once when a key is given twice', () {
       // Arrange
       final a = insert(const MeasureDraft());
       final b = insert(const MeasureDraft());
 
       // Act
-      final deleted = stress.measures.deleteEach([a.id, a.id, b.id, 999]);
+      final deleted = stress.measures.keys([a.id, a.id, b.id, 999]).delete();
 
       // Assert
       expect(deleted.orThrow(), 2);
       expect(stress.measures.all.count(), 0);
     });
 
-    test('deleteEach takes forty thousand keys', () {
+    test('keys().delete takes forty thousand keys', () {
       // Arrange
-      final rows = stress.measures.insertAll([
+      final rows = stress.measures.all.insert([
         for (var index = 0; index < 40000; index++) const MeasureDraft(),
       ]).orThrow();
 
       // Act
-      final deleted = stress.measures.deleteEach([for (final row in rows.skip(1)) row.id]);
+      final deleted = stress.measures.keys([for (final row in rows.skip(1)) row.id]).delete();
 
       // Assert
       expect(deleted.orThrow(), 39999);
       expect(stress.measures.all.count(), 1);
     });
 
-    test('insertAll and upsertAll of nothing write nothing', () {
+    test('all.insert and all.save of nothing write nothing', () {
       // Arrange
       const drafts = <MeasureDraft>[];
 
       // Act
-      final inserted = stress.measures.insertAll(drafts);
-      final upserted = stress.measures.upsertAll(const []);
-      final deleted = stress.measures.deleteEach(const []);
+      final inserted = stress.measures.all.insert(drafts);
+      final upserted = stress.measures.all.save(const []);
+      final deleted = stress.measures.keys(const []).delete();
 
       // Assert
       expect(inserted.orThrow(), isEmpty);
@@ -242,9 +242,9 @@ void main() {
       // Assert
       expect(deleted.orThrow(), 1);
       expect(stress.nodes.all.count(), 1);
-      expect(stress.leafs.find(hung.id)!.nodeId, isNull);
+      expect(stress.leafs.key(hung.id).get()!.nodeId, isNull);
       expect((restricted as Rejected<int>).conflict, WriteConflict.foreignKey);
-      expect(stress.nodes.find('holder'), isNotNull);
+      expect(stress.nodes.key('holder').get(), isNotNull);
     });
 
     test('a NaN is null to SQLite: rejected where null is not allowed, '
@@ -297,7 +297,7 @@ void main() {
 
       // Assert
       for (var index = 0; index < dates.length; index++) {
-        final read = stress.measures.find(rows[index].id)!.at!;
+        final read = stress.measures.key(rows[index].id).get()!.at!;
         expect(read.isUtc, isTrue);
         expect(read.isAtSameMomentAs(dates[index]), isTrue);
         expect(read.microsecondsSinceEpoch, dates[index].microsecondsSinceEpoch);
@@ -313,7 +313,7 @@ void main() {
       final row = insert(draft);
 
       // Assert
-      final read = stress.measures.find(row.id)!;
+      final read = stress.measures.key(row.id).get()!;
       expect(read.span, const Duration(days: -400, microseconds: -1));
       expect(read.data, isNotNull);
       expect(read.data, isEmpty);
@@ -338,7 +338,7 @@ void main() {
 
       // Act
       final row = stress.wrappeds.insert(draft).orThrow();
-      final found = stress.wrappeds.find(row.id)!;
+      final found = stress.wrappeds.key(row.id).get()!;
       final filtered = stress.wrappeds
           .where(
             (o) => o.code.eq(Code.parse('abc'))
@@ -388,9 +388,9 @@ void main() {
 
       // Act
       final one = stress.tickets.insert(draft).orThrow();
-      final many = stress.tickets.insertAll(const [draft, draft]).orThrow();
+      final many = stress.tickets.all.insert(const [draft, draft]).orThrow();
       final updated = stress.tickets.update(one);
-      final upserted = stress.tickets.upsert(const Ticket(id: 99)).orThrow();
+      final upserted = stress.tickets.save(const Ticket(id: 99)).orThrow();
 
       // Assert
       expect([one.id, for (final ticket in many) ticket.id], [1, 2, 3]);
